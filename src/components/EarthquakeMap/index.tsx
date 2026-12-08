@@ -1,6 +1,5 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef, lazy, Suspense } from "react";
 import { AlertCircle, Calendar, RefreshCw } from "lucide-react";
-import MapComponent from "../MapComponent";
 import FilterTabs from "../FilterTabs";
 import StatisticsCards from "../StatisticsCards";
 import EarthquakeList from "../EarthquakeList";
@@ -19,6 +18,8 @@ import {
 } from "@/services/earthquake-api";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
+const MapComponent = lazy(() => import("../MapComponent"));
+
 export default function EarthquakeMap() {
   const [earthquakes, setEarthquakes] = useState<Earthquake[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,6 +29,7 @@ export default function EarthquakeMap() {
   const [selectedEarthquake, setSelectedEarthquake] =
     useState<Earthquake | null>(null);
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
+  const requestIdRef = useRef(0);
 
   const shouldReduceMotion = useReducedMotion();
 
@@ -46,6 +48,7 @@ export default function EarthquakeMap() {
   // Initial Smart Resolution on Mount
   useEffect(() => {
     let isCancelled = false;
+    const requestId = ++requestIdRef.current;
 
     async function initialize() {
       setLoading(true);
@@ -54,19 +57,19 @@ export default function EarthquakeMap() {
       try {
         const { resolvedFilter, data } = await resolveDefaultTimeRange();
 
-        if (!isCancelled) {
+        if (!isCancelled && requestId === requestIdRef.current) {
           setActiveFilter(resolvedFilter);
           setEarthquakes(data);
         }
       } catch (err: unknown) {
-        if (!isCancelled) {
+        if (!isCancelled && requestId === requestIdRef.current) {
           console.error("Initial range resolution failed:", err);
           setError(
             "Unable to connect to USGS telemetry feed. Please verify your connection."
           );
         }
       } finally {
-        if (!isCancelled) {
+        if (!isCancelled && requestId === requestIdRef.current) {
           setLoading(false);
         }
       }
@@ -81,6 +84,7 @@ export default function EarthquakeMap() {
 
   const handleFilterSelect = useCallback(
     async (newFilterId: string, bypassCache = false) => {
+      const requestId = ++requestIdRef.current;
       setActiveFilter(newFilterId);
       setError(null);
       if (!bypassCache) {
@@ -99,14 +103,20 @@ export default function EarthquakeMap() {
         const data = await fetchEarthquakesForRange(newFilterId, {
           bypassCache,
         });
-        setEarthquakes(data);
+        if (requestId === requestIdRef.current) {
+          setEarthquakes(data);
+        }
       } catch (err: unknown) {
-        console.error(`Failed to fetch earthquakes for ${newFilterId}:`, err);
-        setError(
-          "Failed to retrieve data for the selected period. Please try again."
-        );
+        if (requestId === requestIdRef.current) {
+          console.error(`Failed to fetch earthquakes for ${newFilterId}:`, err);
+          setError(
+            "Failed to retrieve data for the selected period. Please try again."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (requestId === requestIdRef.current) {
+          setLoading(false);
+        }
       }
     },
     []
@@ -182,13 +192,22 @@ export default function EarthquakeMap() {
             }`}
             aria-hidden={viewMode !== "map"}
           >
-            <MapComponent
-              earthquakes={filteredEarthquakes}
-              selectedEarthquake={selectedEarthquake}
-              onMarkerClick={handleMarkerClick}
-              isDataLoading={loading}
-              isVisible={viewMode === "map"}
-            />
+            <Suspense
+              fallback={
+                <div
+                  className="h-full w-full bg-muted/40 animate-pulse"
+                  aria-busy="true"
+                />
+              }
+            >
+              <MapComponent
+                earthquakes={filteredEarthquakes}
+                selectedEarthquake={selectedEarthquake}
+                onMarkerClick={handleMarkerClick}
+                isDataLoading={loading}
+                isVisible={viewMode === "map"}
+              />
+            </Suspense>
 
             {/* In-Map Error State Overlay */}
             <AnimatePresence>
