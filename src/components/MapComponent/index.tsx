@@ -4,6 +4,14 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { Earthquake } from "@/types/earthquake";
 import { createPopupContent } from "@/components/popup-content";
 import { createEarthquakeMarkerElement } from "@/components/EarthquakeMarker";
+import {
+  NEPAL_BOUNDS,
+  NEPAL_MAX_BOUNDS,
+  NEPAL_MASK_GEOJSON,
+  NEPAL_BORDER_GEOJSON,
+  NEPAL_PROVINCES_GEOJSON,
+  NEPAL_PROVINCE_LABELS_GEOJSON,
+} from "@/data/nepal-geo";
 import { AlertCircle, Loader2, Map as MapIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -43,6 +51,124 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+function prefersDarkMode(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    (document.documentElement.classList.contains("dark") ||
+      window.matchMedia("(prefers-color-scheme: dark)").matches)
+  );
+}
+
+/**
+ * Adds the Nepal-only inverse mask, 7 province boundaries, national border,
+ * and province labels on top of the active map style.
+ */
+function applyNepalOverlayLayers(mapInstance: maplibregl.Map) {
+  const isDark = prefersDarkMode();
+
+  if (!mapInstance.getSource("nepal-mask")) {
+    mapInstance.addSource("nepal-mask", {
+      type: "geojson",
+      data: NEPAL_MASK_GEOJSON,
+    });
+  }
+  if (!mapInstance.getSource("nepal-provinces")) {
+    mapInstance.addSource("nepal-provinces", {
+      type: "geojson",
+      data: NEPAL_PROVINCES_GEOJSON,
+    });
+  }
+  if (!mapInstance.getSource("nepal-border")) {
+    mapInstance.addSource("nepal-border", {
+      type: "geojson",
+      data: NEPAL_BORDER_GEOJSON,
+    });
+  }
+  if (!mapInstance.getSource("nepal-province-labels")) {
+    mapInstance.addSource("nepal-province-labels", {
+      type: "geojson",
+      data: NEPAL_PROVINCE_LABELS_GEOJSON,
+    });
+  }
+
+  // 1. Inverse mask covering everything outside Nepal
+  if (!mapInstance.getLayer("nepal-mask-fill")) {
+    mapInstance.addLayer({
+      id: "nepal-mask-fill",
+      type: "fill",
+      source: "nepal-mask",
+      paint: {
+        "fill-color": isDark ? "#111722" : "#f6f8fb",
+        "fill-opacity": 1,
+      },
+    });
+  }
+
+  // 2. Subtle tint & region boundary lines for Nepal's 7 provinces
+  if (!mapInstance.getLayer("nepal-provinces-fill")) {
+    mapInstance.addLayer({
+      id: "nepal-provinces-fill",
+      type: "fill",
+      source: "nepal-provinces",
+      paint: {
+        "fill-color": isDark ? "#60a5fa" : "#1e3a5f",
+        "fill-opacity": 0.035,
+      },
+    });
+  }
+
+  if (!mapInstance.getLayer("nepal-provinces-line")) {
+    mapInstance.addLayer({
+      id: "nepal-provinces-line",
+      type: "line",
+      source: "nepal-provinces",
+      paint: {
+        "line-color": isDark ? "#94a3b8" : "#475569",
+        "line-width": 1.15,
+        "line-opacity": 0.6,
+        "line-dasharray": [3, 2],
+      },
+    });
+  }
+
+  // 3. Crisp outer national border of Nepal
+  if (!mapInstance.getLayer("nepal-border-line")) {
+    mapInstance.addLayer({
+      id: "nepal-border-line",
+      type: "line",
+      source: "nepal-border",
+      paint: {
+        "line-color": isDark ? "#cbd5e1" : "#1e3a5f",
+        "line-width": 2,
+        "line-opacity": 0.9,
+      },
+    });
+  }
+
+  // 4. Province labels (only if the active style provides font glyphs)
+  const style = mapInstance.getStyle();
+  if (style?.glyphs && !mapInstance.getLayer("nepal-province-labels-text")) {
+    mapInstance.addLayer({
+      id: "nepal-province-labels-text",
+      type: "symbol",
+      source: "nepal-province-labels",
+      layout: {
+        "text-field": ["get", "name"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 6, 10, 8, 12],
+        "text-transform": "uppercase",
+        "text-letter-spacing": 0.08,
+        "text-allow-overlap": false,
+      },
+      paint: {
+        "text-color": isDark ? "#cbd5e1" : "#334155",
+        "text-halo-color": isDark ? "#0f172a" : "#ffffff",
+        "text-halo-width": 1.4,
+        "text-opacity": 0.85,
+      },
+    });
+  }
+}
+
 export default function MapComponent({
   earthquakes,
   selectedEarthquake = null,
@@ -60,7 +186,24 @@ export default function MapComponent({
   const fallbackAppliedRef = useRef(false);
   const apiKey = import.meta.env.VITE_MAPTILER_API_KEY;
 
-  // Render markers cleanly and synchronously
+  // Computes and locks minZoom so the user can always view all of Nepal, never further out
+  const syncNepalZoomFloor = useCallback((mapInstance: maplibregl.Map, fit = false) => {
+    const isCompact =
+      mapContainer.current !== null && mapContainer.current.clientWidth < 520;
+    const pad = isCompact ? 18 : 32;
+    const camera = mapInstance.cameraForBounds(NEPAL_BOUNDS, { padding: pad });
+    const floorZoom = camera?.zoom ? Math.max(4.0, camera.zoom - 0.1) : 5.0;
+    mapInstance.setMinZoom(floorZoom);
+
+    if (fit) {
+      mapInstance.fitBounds(NEPAL_BOUNDS, {
+        padding: pad,
+        duration: 0,
+      });
+    }
+  }, []);
+
+  // Render markers cleanly without touching the root element's transform
   const renderMarkers = useCallback(() => {
     if (!map.current) return;
 
@@ -81,10 +224,12 @@ export default function MapComponent({
       if (!earthquake.coordinates || earthquake.coordinates.length < 2) return;
 
       const el = createEarthquakeMarkerElement(earthquake);
-      if (!reducedMotion) {
-        el.style.opacity = "0";
-        el.style.transform = "scale(0.6)";
-        el.style.transition =
+      const inner = el.querySelector<HTMLElement>(".custom-quake-marker-inner");
+
+      if (inner && !reducedMotion) {
+        inner.style.opacity = "0";
+        inner.style.transform = "scale(0.6)";
+        inner.style.transition =
           "opacity 220ms cubic-bezier(0.25, 1, 0.5, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1)";
       }
 
@@ -100,7 +245,7 @@ export default function MapComponent({
         className: "earthquake-popup-container",
       }).setDOMContent(popupContent);
 
-      const marker = new maplibregl.Marker({ element: el })
+      const marker = new maplibregl.Marker({ element: el, anchor: "center" })
         .setLngLat([earthquake.coordinates[0], earthquake.coordinates[1]])
         .setPopup(popup)
         .addTo(map.current!);
@@ -136,36 +281,18 @@ export default function MapComponent({
 
       markersRef.current[earthquake.id] = marker;
 
-      if (!reducedMotion) {
+      if (inner && !reducedMotion) {
         const delay = Math.min(index * 20, 240);
         const timeout = setTimeout(() => {
-          el.style.opacity = "1";
-          el.style.transform = "scale(1)";
+          inner.style.opacity = "1";
+          inner.style.transform = "scale(1)";
         }, delay);
         timeoutsRef.current.push(timeout);
       }
     });
-
-    // Fit map bounds to encompass all events
-    if (earthquakes.length > 0) {
-      const bounds = new maplibregl.LngLatBounds();
-      earthquakes.forEach((earthquake) => {
-        bounds.extend([earthquake.coordinates[0], earthquake.coordinates[1]]);
-      });
-
-      const isCompact =
-        mapContainer.current && mapContainer.current.clientWidth < 500;
-      const pad = isCompact ? 40 : 60;
-
-      map.current.fitBounds(bounds, {
-        padding: { top: pad, bottom: pad, left: pad, right: pad },
-        maxZoom: 8.5,
-        duration: reducedMotion ? 0 : 650,
-      });
-    }
   }, [earthquakes, onMarkerClick]);
 
-  // Initialize MapLibre map instance once
+  // Initialize MapLibre map instance once, locked to Nepal
   useEffect(() => {
     if (!mapContainer.current) return;
 
@@ -175,11 +302,16 @@ export default function MapComponent({
 
     let mapInstance: maplibregl.Map;
     try {
+      const isCompact = mapContainer.current.clientWidth < 520;
       mapInstance = new maplibregl.Map({
         container: mapContainer.current,
         style: initialStyle,
-        center: [84.124, 28.3949],
-        zoom: 6,
+        bounds: NEPAL_BOUNDS,
+        fitBoundsOptions: { padding: isCompact ? 16 : 28 },
+        maxBounds: NEPAL_MAX_BOUNDS,
+        maxZoom: 13,
+        dragRotate: false,
+        pitchWithRotate: false,
         attributionControl: {
           compact: true,
           customAttribution: "© Earthquake Data from USGS",
@@ -194,7 +326,7 @@ export default function MapComponent({
     }
 
     mapInstance.addControl(
-      new maplibregl.NavigationControl({ showCompass: true }),
+      new maplibregl.NavigationControl({ showCompass: false }),
       "top-right"
     );
     mapInstance.addControl(
@@ -208,8 +340,13 @@ export default function MapComponent({
       setMapError(null);
     };
 
+    mapInstance.on("style.load", () => {
+      applyNepalOverlayLayers(mapInstance);
+      syncNepalZoomFloor(mapInstance, true);
+      markReady();
+    });
+
     mapInstance.on("load", markReady);
-    mapInstance.once("styledata", markReady);
 
     mapInstance.on("error", (e) => {
       // If MapTiler style fails to load, gracefully fall back to OSM raster tiles once
@@ -222,9 +359,12 @@ export default function MapComponent({
 
     map.current = mapInstance;
 
-    // Keep map canvas synced with container resizes and device orientation changes
+    // Keep map canvas and Nepal zoom floor synced with container resizes / rotation
     const resizeObserver = new ResizeObserver(() => {
       mapInstance.resize();
+      if (isMapReadyRef.current) {
+        syncNepalZoomFloor(mapInstance, false);
+      }
     });
     resizeObserver.observe(mapContainer.current);
 
@@ -237,7 +377,7 @@ export default function MapComponent({
         map.current = null;
       }
     };
-  }, [apiKey]);
+  }, [apiKey, syncNepalZoomFloor]);
 
   // Re-render markers whenever earthquakes change
   useEffect(() => {
@@ -259,7 +399,7 @@ export default function MapComponent({
 
     map.current.flyTo({
       center: [lng, lat],
-      zoom: Math.max(map.current.getZoom(), 7.5),
+      zoom: Math.max(map.current.getZoom(), 8),
       duration: prefersReducedMotion() ? 0 : 600,
       essential: true,
     });
