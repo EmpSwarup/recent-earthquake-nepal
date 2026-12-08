@@ -1,15 +1,15 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { AlertCircle, Calendar, RefreshCw } from "lucide-react";
 import MapComponent from "../MapComponent";
 import FilterTabs from "../FilterTabs";
 import StatisticsCards from "../StatisticsCards";
 import EarthquakeList from "../EarthquakeList";
-import MagnitudeLegend from "../MagnitudeLegend";
 import Footer from "../Footer";
 import Navbar from "../Navbar";
 import EarthquakeDetails from "../EarthquakeDetails";
 import { Button } from "@/components/ui/button";
 import { Earthquake, DATE_FILTERS } from "@/types/earthquake";
+import { MAGNITUDE_THRESHOLDS } from "@/config/magnitude-thresholds";
 import {
   fetchEarthquakesForRange,
   getCachedEarthquakesForRange,
@@ -23,13 +23,26 @@ export default function EarthquakeMap() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<string>("day");
+  const [minMagnitude, setMinMagnitude] = useState<number>(0);
   const [selectedEarthquake, setSelectedEarthquake] =
     useState<Earthquake | null>(null);
   const [viewMode, setViewMode] = useState<"map" | "list">("map");
 
   const shouldReduceMotion = useReducedMotion();
 
-  // 1. Initial Smart Resolution on Mount
+  const filteredEarthquakes = useMemo(
+    () => earthquakes.filter((eq) => eq.magnitude >= minMagnitude),
+    [earthquakes, minMagnitude]
+  );
+
+  // Clear selection if filtered out by minimum magnitude
+  useEffect(() => {
+    setSelectedEarthquake((prev) =>
+      prev && filteredEarthquakes.some((eq) => eq.id === prev.id) ? prev : null
+    );
+  }, [filteredEarthquakes]);
+
+  // Initial Smart Resolution on Mount
   useEffect(() => {
     let isCancelled = false;
 
@@ -65,20 +78,15 @@ export default function EarthquakeMap() {
     };
   }, []);
 
-  // 2. Direct manual tab filter selection
   const handleFilterSelect = useCallback(
     async (newFilterId: string, bypassCache = false) => {
       setActiveFilter(newFilterId);
       setError(null);
 
-      // Fast synchronous path if already in session cache
       const cached = getCachedEarthquakesForRange(newFilterId);
       if (cached && !bypassCache) {
         setEarthquakes(cached);
         setLoading(false);
-        setSelectedEarthquake((prev) =>
-          prev && cached.some((eq) => eq.id === prev.id) ? prev : null
-        );
         return;
       }
 
@@ -88,10 +96,6 @@ export default function EarthquakeMap() {
           bypassCache,
         });
         setEarthquakes(data);
-
-        setSelectedEarthquake((prev) =>
-          prev && data.some((eq) => eq.id === prev.id) ? prev : null
-        );
       } catch (err: unknown) {
         console.error(`Failed to fetch earthquakes for ${newFilterId}:`, err);
         setError(
@@ -108,6 +112,11 @@ export default function EarthquakeMap() {
     setSelectedEarthquake(earthquake);
   }, []);
 
+  const handleSelectAndFocus = useCallback((earthquake: Earthquake) => {
+    setSelectedEarthquake(earthquake);
+    setViewMode("map");
+  }, []);
+
   const closeDetails = useCallback(() => {
     setSelectedEarthquake(null);
   }, []);
@@ -121,56 +130,28 @@ export default function EarthquakeMap() {
     DATE_FILTERS.find((f) => f.id === activeFilter)?.label ?? "";
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col min-h-[100dvh]">
-      {/* 1. Header / Navbar */}
+    <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-3 sm:py-5 flex flex-col min-h-[100dvh]">
+      {/* 1. Clean Header */}
       <Navbar
-        totalCount={earthquakes.length}
+        totalCount={filteredEarthquakes.length}
         loading={loading}
         onRefresh={handleRetry}
       />
 
-      <main className="flex flex-col gap-4 flex-1">
-        {/* 2. Unified Controls: Time Range + View Switcher */}
-        <div className="space-y-2">
-          <FilterTabs
-            activeFilter={activeFilter}
-            setActiveFilter={handleFilterSelect}
-            viewMode={viewMode}
-            setViewMode={setViewMode}
-            loading={loading}
-          />
+      <main className="flex flex-col gap-3.5 flex-1">
+        {/* 2. Flat Controls: Time Range + Min Magnitude + Map/List */}
+        <FilterTabs
+          activeFilter={activeFilter}
+          setActiveFilter={handleFilterSelect}
+          minMagnitude={minMagnitude}
+          setMinMagnitude={setMinMagnitude}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
+          loading={loading}
+        />
 
-          <div
-            className="flex items-center justify-between px-1 text-xs text-muted-foreground font-medium"
-            aria-live="polite"
-          >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Calendar className="size-3.5 text-primary shrink-0" />
-              <span className="truncate">
-                Showing{" "}
-                <strong className="text-foreground font-semibold">
-                  {activeFilterLabel}
-                </strong>
-                {!loading && !error && (
-                  <span className="tabular-nums">
-                    {" "}
-                    · {earthquakes.length}{" "}
-                    {earthquakes.length === 1 ? "earthquake" : "earthquakes"}
-                  </span>
-                )}
-              </span>
-            </div>
-            {loading && (
-              <span className="text-xs text-muted-foreground shrink-0">
-                Updating…
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* 3. Main Content: Map stays mounted underneath to avoid WebGL context churn */}
-        <div className="h-[clamp(360px,56dvh,600px)] relative w-full rounded-2xl overflow-hidden border border-border shadow-xs bg-card">
-          {/* Persistent Map Layer */}
+        {/* 3. Main Map / List Workspace (Map stays mounted) */}
+        <div className="h-[clamp(400px,62dvh,640px)] relative w-full rounded-xl overflow-hidden border border-border bg-card">
           <div
             className={`absolute inset-0 transition-opacity duration-200 ${
               viewMode === "map"
@@ -180,7 +161,7 @@ export default function EarthquakeMap() {
             aria-hidden={viewMode !== "map"}
           >
             <MapComponent
-              earthquakes={earthquakes}
+              earthquakes={filteredEarthquakes}
               selectedEarthquake={selectedEarthquake}
               onMarkerClick={handleMarkerClick}
               isDataLoading={loading}
@@ -197,7 +178,7 @@ export default function EarthquakeMap() {
                   transition={{ duration: 0.2 }}
                   className="absolute inset-4 z-20 flex items-center justify-center pointer-events-none"
                 >
-                  <div className="apple-glass p-5 rounded-2xl max-w-md text-center pointer-events-auto space-y-3">
+                  <div className="apple-glass p-5 rounded-xl max-w-md text-center pointer-events-auto space-y-3">
                     <div className="size-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
                       <AlertCircle className="size-5" />
                     </div>
@@ -225,48 +206,62 @@ export default function EarthquakeMap() {
 
             {/* In-Map Empty State Overlay */}
             <AnimatePresence>
-              {!error && !loading && earthquakes.length === 0 && viewMode === "map" && (
-                <motion.div
-                  initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
-                  transition={{ duration: 0.2 }}
-                  className="absolute inset-4 z-20 flex items-center justify-center pointer-events-none"
-                >
-                  <div className="apple-glass p-5 rounded-2xl max-w-sm text-center pointer-events-auto space-y-3">
-                    <div className="size-10 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
-                      <Calendar className="size-5" />
+              {!error &&
+                !loading &&
+                filteredEarthquakes.length === 0 &&
+                viewMode === "map" && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
+                    transition={{ duration: 0.2 }}
+                    className="absolute inset-4 z-20 flex items-center justify-center pointer-events-none"
+                  >
+                    <div className="apple-glass p-5 rounded-xl max-w-sm text-center pointer-events-auto space-y-3">
+                      <div className="size-10 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
+                        <Calendar className="size-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-semibold text-foreground">
+                          No Matching Earthquakes
+                        </h3>
+                        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                          No earthquakes{" "}
+                          {minMagnitude > 0 ? `of M ${minMagnitude.toFixed(1)}+ ` : ""}
+                          recorded in Nepal for {activeFilterLabel.toLowerCase()}.
+                        </p>
+                      </div>
+                      <div className="flex justify-center flex-wrap gap-2 pt-1">
+                        {minMagnitude > 0 && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setMinMagnitude(0)}
+                            className="text-xs min-h-[38px] px-3.5 tactile-press"
+                          >
+                            Reset Magnitude
+                          </Button>
+                        )}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleFilterSelect("month")}
+                          className="text-xs min-h-[38px] px-3.5 tactile-press"
+                        >
+                          This Month
+                        </Button>
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={() => handleFilterSelect("year")}
+                          className="text-xs min-h-[38px] px-3.5 tactile-press"
+                        >
+                          This Year
+                        </Button>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-foreground">
-                        No Earthquakes Recorded
-                      </h3>
-                      <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                        No seismic activity was detected in the Nepal region for{" "}
-                        {activeFilterLabel.toLowerCase()}.
-                      </p>
-                    </div>
-                    <div className="flex justify-center gap-2 pt-1">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => handleFilterSelect("month")}
-                        className="text-xs min-h-[38px] px-3.5 tactile-press"
-                      >
-                        This Month
-                      </Button>
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => handleFilterSelect("year")}
-                        className="text-xs min-h-[38px] px-3.5 tactile-press"
-                      >
-                        This Year
-                      </Button>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
+                  </motion.div>
+                )}
             </AnimatePresence>
 
             {/* Floating / Draggable Earthquake Details Sheet */}
@@ -292,13 +287,19 @@ export default function EarthquakeMap() {
                 transition={{ duration: shouldReduceMotion ? 0.01 : 0.18 }}
                 className="absolute inset-0 z-10 flex flex-col bg-card p-3 sm:p-4"
               >
-                <div className="mb-3 shrink-0">
-                  <h2 className="text-sm font-semibold tracking-[-0.01em] text-foreground">
-                    Recorded Earthquakes
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    Select any event to focus and inspect it on the map
-                  </p>
+                <div className="mb-3 shrink-0 flex items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold tracking-[-0.01em] text-foreground">
+                      Recorded Earthquakes
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Select an event to inspect it on the Nepal map
+                    </p>
+                  </div>
+                  <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                    {activeFilterLabel}
+                    {minMagnitude > 0 ? ` · M ${minMagnitude.toFixed(1)}+` : ""}
+                  </span>
                 </div>
 
                 {error && !loading ? (
@@ -315,13 +316,10 @@ export default function EarthquakeMap() {
                   </div>
                 ) : (
                   <EarthquakeList
-                    earthquakes={earthquakes}
+                    earthquakes={filteredEarthquakes}
                     loading={loading}
                     selectedEarthquakeId={selectedEarthquake?.id}
-                    onSelectEarthquake={(eq) => {
-                      setSelectedEarthquake(eq);
-                      setViewMode("map");
-                    }}
+                    onSelectEarthquake={handleSelectAndFocus}
                   />
                 )}
               </motion.div>
@@ -329,31 +327,33 @@ export default function EarthquakeMap() {
           </AnimatePresence>
         </div>
 
-        {/* 4. Magnitude Scale Legend */}
-        <MagnitudeLegend />
+        {/* Compact Mobile Magnitude Legend Strip (desktop legend floats inside map) */}
+        <div className="flex sm:hidden items-center justify-between gap-2 px-1 text-[11px] font-medium text-muted-foreground">
+          {MAGNITUDE_THRESHOLDS.slice()
+            .reverse()
+            .map((level) => (
+              <span
+                key={level.id}
+                className="inline-flex items-center gap-1.5 tabular-nums"
+              >
+                <span
+                  className="size-2 rounded-full shrink-0"
+                  style={{ background: level.markerBg }}
+                />
+                <span>{level.rangeLabel}</span>
+              </span>
+            ))}
+        </div>
 
-        {/* 5. Statistics & Telemetry Cards */}
-        <section aria-labelledby="metrics-heading" className="mt-1">
-          <div className="mb-2.5 flex items-center justify-between px-0.5">
-            <h2
-              id="metrics-heading"
-              className="text-sm font-semibold tracking-[-0.015em] text-foreground"
-            >
-              Regional Seismic Metrics
-            </h2>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {loading
-                ? "Calculating…"
-                : `${earthquakes.length} ${
-                    earthquakes.length === 1 ? "event" : "events"
-                  } analyzed`}
-            </span>
-          </div>
-          <StatisticsCards earthquakes={earthquakes} loading={loading} />
-        </section>
+        {/* 4. Unified Seismic Summary Strip */}
+        <StatisticsCards
+          earthquakes={filteredEarthquakes}
+          loading={loading}
+          onSelectEarthquake={handleSelectAndFocus}
+        />
       </main>
 
-      {/* 6. Footer */}
+      {/* 5. Minimal Footer */}
       <Footer />
     </div>
   );
