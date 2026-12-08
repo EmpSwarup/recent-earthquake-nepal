@@ -2,7 +2,10 @@ import { Earthquake } from "@/types/earthquake";
 import { getMagnitudeThreshold } from "@/config/magnitude-thresholds";
 
 /**
- * Returns a styled, accessible HTML element for the custom MapLibre earthquake marker
+ * Returns a styled, accessible HTML element for the custom MapLibre earthquake marker.
+ * Important: Never apply CSS transform or transition to the returned root element,
+ * because MapLibre positions markers by updating root.style.transform on every frame.
+ * All visual animations live on the inner wrapper (.custom-quake-marker-inner).
  */
 export function createEarthquakeMarkerElement(earthquake: Earthquake): HTMLElement {
   const threshold = getMagnitudeThreshold(earthquake.magnitude);
@@ -10,6 +13,7 @@ export function createEarthquakeMarkerElement(earthquake: Earthquake): HTMLEleme
   const isStrong = threshold.id === "strong";
   const isModerate = threshold.id === "moderate";
 
+  // Root element owned exclusively by MapLibre for translate(x, y) positioning
   const container = document.createElement("div");
   container.className = "custom-quake-marker-wrapper cursor-pointer";
   container.setAttribute("role", "button");
@@ -33,28 +37,32 @@ export function createEarthquakeMarkerElement(earthquake: Earthquake): HTMLEleme
 
   container.style.width = `${hitSize}px`;
   container.style.height = `${hitSize}px`;
-  container.style.position = "relative";
   container.style.display = "flex";
   container.style.alignItems = "center";
   container.style.justifyContent = "center";
 
+  // Inner animated layer (safe for opacity/scale without fighting MapLibre translate)
+  const inner = document.createElement("div");
+  inner.className =
+    "custom-quake-marker-inner relative flex items-center justify-center";
+  inner.style.width = `${visualSize}px`;
+  inner.style.height = `${visualSize}px`;
+
   // Pulse ring for severe and strong earthquakes
   if (threshold.pulse) {
     const pulseRing = document.createElement("div");
-    pulseRing.className = "absolute rounded-full animate-ping opacity-55";
-    pulseRing.style.width = `${visualSize}px`;
-    pulseRing.style.height = `${visualSize}px`;
+    pulseRing.className = "absolute inset-0 rounded-full animate-ping opacity-55";
     pulseRing.style.backgroundColor = threshold.glowColor;
     pulseRing.style.pointerEvents = "none";
-    container.appendChild(pulseRing);
+    inner.appendChild(pulseRing);
   }
 
   // Main marker body
   const markerBody = document.createElement("div");
   markerBody.className =
     "custom-quake-marker-body relative rounded-full flex flex-col items-center justify-center";
-  markerBody.style.width = `${visualSize}px`;
-  markerBody.style.height = `${visualSize}px`;
+  markerBody.style.width = "100%";
+  markerBody.style.height = "100%";
   markerBody.style.background = threshold.markerBg;
   markerBody.style.border = `2px solid ${threshold.markerBorder}`;
   markerBody.style.boxShadow = `0 4px 12px ${threshold.glowColor}, 0 2px 4px rgba(15, 23, 42, 0.25)`;
@@ -97,6 +105,7 @@ export function createEarthquakeMarkerElement(earthquake: Earthquake): HTMLEleme
     </span>
   `;
 
-  container.appendChild(markerBody);
+  inner.appendChild(markerBody);
+  container.appendChild(inner);
   return container;
 }
