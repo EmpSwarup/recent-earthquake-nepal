@@ -2,7 +2,7 @@
 
 Real-time earthquake tracker for Nepal using live USGS seismic telemetry, rendered on a Nepal-focused interactive map.
 
-Live demo: https://recent-earthquake-nepal.vercel.app/
+Live demo: https://recent-earthquake.swarupsapkota.com.np/
 
 ## Features
 
