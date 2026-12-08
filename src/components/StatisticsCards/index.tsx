@@ -1,26 +1,29 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Earthquake } from "@/types/earthquake";
 import { getMagnitudeInfo } from "@/lib/earthquake-utils";
-import { Activity, Flame, Clock, ArrowDownToLine } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { ArrowUpRight } from "lucide-react";
 
 interface StatisticsCardsProps {
   earthquakes: Earthquake[];
   loading: boolean;
+  onSelectEarthquake?: (earthquake: Earthquake) => void;
 }
 
 export default function StatisticsCards({
   earthquakes,
   loading,
+  onSelectEarthquake,
 }: StatisticsCardsProps) {
-  const maxMagnitude =
+  const strongestEarthquake =
     earthquakes.length > 0
-      ? Math.max(...earthquakes.map((eq) => eq.magnitude))
-      : 0;
+      ? earthquakes.reduce((best, current) =>
+          current.magnitude > best.magnitude ? current : best
+        )
+      : null;
 
-  const maxMagInfo =
-    earthquakes.length > 0 ? getMagnitudeInfo(maxMagnitude) : null;
+  const maxMagInfo = strongestEarthquake
+    ? getMagnitudeInfo(strongestEarthquake.magnitude)
+    : null;
 
   const latestEarthquake =
     earthquakes.length > 0
@@ -35,279 +38,159 @@ export default function StatisticsCards({
           earthquakes.reduce((sum, eq) => sum + eq.coordinates[2], 0) /
           earthquakes.length
         ).toFixed(1)
-      : "0.0";
+      : null;
 
   return (
-    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-      {/* 1. Total Earthquakes */}
-      <Card className="min-h-[108px] flex flex-col justify-between rounded-2xl">
-        <CardHeader className="p-4 pb-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Total Events
-            </span>
-            <div
-              className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <Activity className="size-3.5" />
-            </div>
+    <section
+      aria-label="Seismic summary metrics"
+      className="bg-card rounded-xl border border-border overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-border"
+    >
+      {/* 1. Recorded Events */}
+      <div className="p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+        <span className="text-xs font-medium text-muted-foreground">
+          Events Recorded
+        </span>
+        {loading ? (
+          <div className="space-y-1.5">
+            <Skeleton className="h-7 w-14" />
+            <Skeleton className="h-3 w-24" />
           </div>
-        </CardHeader>
-        <CardContent className="p-4 pt-1">
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <motion.div
-                key="loading-total"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-1.5 py-0.5"
-              >
-                <Skeleton className="h-7 w-16" />
-                <Skeleton className="h-3 w-28" />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="loaded-total"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="space-y-0.5"
-              >
-                <div className="text-2xl font-bold tracking-[-0.02em] text-foreground leading-none tabular-nums">
-                  {earthquakes.length}
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Seismic events in window
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </CardContent>
-      </Card>
+        ) : (
+          <div>
+            <div className="text-2xl font-semibold tracking-[-0.025em] text-foreground leading-none tabular-nums">
+              {earthquakes.length}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Matching active filters
+            </p>
+          </div>
+        )}
+      </div>
 
-      {/* 2. Strongest Event */}
-      <Card className="min-h-[108px] flex flex-col justify-between rounded-2xl">
-        <CardHeader className="p-4 pb-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Strongest
-            </span>
-            <div
-              className={`size-7 rounded-lg flex items-center justify-center shrink-0 transition-colors duration-200 ${
-                maxMagInfo && !loading
-                  ? `${maxMagInfo.bgClass} ${maxMagInfo.textClass}`
-                  : "bg-muted text-muted-foreground"
-              }`}
-              aria-hidden="true"
-            >
-              <Flame className="size-3.5" />
-            </div>
+      {/* 2. Strongest Event (clickable to focus on map) */}
+      <div className="p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+        <span className="text-xs font-medium text-muted-foreground">
+          Strongest Event
+        </span>
+        {loading ? (
+          <div className="space-y-1.5">
+            <Skeleton className="h-7 w-20" />
+            <Skeleton className="h-3 w-28" />
           </div>
-        </CardHeader>
-        <CardContent className="p-4 pt-1">
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <motion.div
-                key="loading-strongest"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-1.5 py-0.5"
-              >
-                <Skeleton className="h-7 w-24" />
-                <Skeleton className="h-3 w-32" />
-              </motion.div>
-            ) : earthquakes.length > 0 ? (
-              <motion.div
-                key="loaded-strongest"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="space-y-0.5"
-              >
-                <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-0.5 leading-none">
-                  <span className="text-2xl font-bold tracking-[-0.02em] text-foreground tabular-nums">
-                    M {maxMagnitude.toFixed(1)}
-                  </span>
-                  <span
-                    className={`text-[11px] font-semibold ${maxMagInfo?.textClass}`}
-                  >
-                    {maxMagInfo?.label}
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground truncate">
-                  Highest recorded magnitude
-                </p>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="empty-strongest"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="space-y-0.5"
-              >
-                <div className="text-xl font-bold text-muted-foreground leading-none">
-                  —
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  No events recorded
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </CardContent>
-      </Card>
+        ) : strongestEarthquake ? (
+          <button
+            type="button"
+            onClick={() => onSelectEarthquake?.(strongestEarthquake)}
+            className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md -m-1 p-1 transition-colors hover:bg-muted/50"
+          >
+            <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-0.5 leading-none">
+              <span className="text-2xl font-semibold tracking-[-0.025em] text-foreground tabular-nums">
+                M {strongestEarthquake.magnitude.toFixed(1)}
+              </span>
+              <span className={`text-[11px] font-semibold ${maxMagInfo?.textClass}`}>
+                {maxMagInfo?.label}
+              </span>
+              <ArrowUpRight
+                className="size-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity ml-auto shrink-0"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground truncate mt-1">
+              {strongestEarthquake.place}
+            </p>
+          </button>
+        ) : (
+          <div>
+            <div className="text-2xl font-semibold text-muted-foreground leading-none">
+              —
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              No events in window
+            </p>
+          </div>
+        )}
+      </div>
 
-      {/* 3. Most Recent Event */}
-      <Card className="min-h-[108px] flex flex-col justify-between rounded-2xl">
-        <CardHeader className="p-4 pb-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Latest Activity
-            </span>
-            <div
-              className="size-7 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <Clock className="size-3.5 text-muted-foreground" />
-            </div>
+      {/* 3. Most Recent Event (clickable to focus on map) */}
+      <div className="p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+        <span className="text-xs font-medium text-muted-foreground">
+          Latest Activity
+        </span>
+        {loading ? (
+          <div className="space-y-1.5">
+            <Skeleton className="h-6 w-28" />
+            <Skeleton className="h-3 w-32" />
           </div>
-        </CardHeader>
-        <CardContent className="p-4 pt-1">
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <motion.div
-                key="loading-recent"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-1.5 py-0.5"
-              >
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-3 w-40" />
-              </motion.div>
-            ) : latestEarthquake ? (
-              <motion.div
-                key="loaded-recent"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="space-y-0.5"
-              >
-                <div className="text-sm font-semibold text-foreground truncate leading-snug tabular-nums">
-                  {new Date(latestEarthquake.time).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                  })}{" "}
-                  ·{" "}
-                  {new Date(latestEarthquake.time).toLocaleTimeString("en-US", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </div>
-                <p className="text-[11px] text-muted-foreground truncate">
-                  {latestEarthquake.place}
-                </p>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="empty-recent"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="space-y-0.5"
-              >
-                <div className="text-xl font-bold text-muted-foreground leading-none">
-                  —
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  No recent events
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </CardContent>
-      </Card>
+        ) : latestEarthquake ? (
+          <button
+            type="button"
+            onClick={() => onSelectEarthquake?.(latestEarthquake)}
+            className="text-left group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md -m-1 p-1 transition-colors hover:bg-muted/50"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-sm sm:text-[15px] font-semibold text-foreground truncate leading-snug tabular-nums">
+                {new Date(latestEarthquake.time).toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                })}{" "}
+                ·{" "}
+                {new Date(latestEarthquake.time).toLocaleTimeString("en-US", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+              <ArrowUpRight
+                className="size-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground truncate mt-1">
+              {latestEarthquake.place}
+            </p>
+          </button>
+        ) : (
+          <div>
+            <div className="text-2xl font-semibold text-muted-foreground leading-none">
+              —
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              No recent activity
+            </p>
+          </div>
+        )}
+      </div>
 
-      {/* 4. Average Depth */}
-      <Card className="min-h-[108px] flex flex-col justify-between rounded-2xl">
-        <CardHeader className="p-4 pb-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Avg Focal Depth
-            </span>
-            <div
-              className="size-7 rounded-lg bg-secondary text-secondary-foreground flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <ArrowDownToLine className="size-3.5" />
-            </div>
+      {/* 4. Average Focal Depth */}
+      <div className="p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+        <span className="text-xs font-medium text-muted-foreground">
+          Mean Focal Depth
+        </span>
+        {loading ? (
+          <div className="space-y-1.5">
+            <Skeleton className="h-7 w-16" />
+            <Skeleton className="h-3 w-24" />
           </div>
-        </CardHeader>
-        <CardContent className="p-4 pt-1">
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <motion.div
-                key="loading-depth"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-1.5 py-0.5"
-              >
-                <Skeleton className="h-7 w-20" />
-                <Skeleton className="h-3 w-28" />
-              </motion.div>
-            ) : earthquakes.length > 0 ? (
-              <motion.div
-                key="loaded-depth"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="space-y-0.5"
-              >
-                <div className="text-2xl font-bold tracking-[-0.02em] text-foreground leading-none tabular-nums">
-                  {avgDepth}{" "}
-                  <span className="text-xs font-normal text-muted-foreground">
-                    km
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Mean hypocenter depth
-                </p>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="empty-depth"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="space-y-0.5"
-              >
-                <div className="text-xl font-bold text-muted-foreground leading-none">
-                  —
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  No depth data
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </CardContent>
-      </Card>
-    </div>
+        ) : avgDepth !== null ? (
+          <div>
+            <div className="text-2xl font-semibold tracking-[-0.025em] text-foreground leading-none tabular-nums">
+              {avgDepth}{" "}
+              <span className="text-xs font-normal text-muted-foreground">km</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Average hypocenter depth
+            </p>
+          </div>
+        ) : (
+          <div>
+            <div className="text-2xl font-semibold text-muted-foreground leading-none">
+              —
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              No depth data
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
