@@ -46,7 +46,7 @@ export async function refreshAllRangesData(options?: { bypassCache?: boolean }):
   }
 
   const startTime = new Date(now - 365 * 24 * 60 * 60 * 1000);
-  const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${startTime.toISOString()}&minlatitude=26&maxlatitude=30&minlongitude=80&maxlongitude=89`;
+  const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${startTime.toISOString()}&minlatitude=26.3&maxlatitude=30.5&minlongitude=80.0&maxlongitude=88.3`;
 
   pendingFetchPromise = (async () => {
     try {
