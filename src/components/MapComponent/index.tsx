@@ -12,8 +12,19 @@ import {
   NEPAL_PROVINCES_GEOJSON,
   NEPAL_PROVINCE_LABELS_GEOJSON,
 } from "@/data/nepal-geo";
+import {
+  NEPAL_CITIES_GEOJSON,
+  NEPAL_FAULTS_GEOJSON,
+} from "@/data/nepal-overlays";
+import { MAGNITUDE_THRESHOLDS } from "@/config/magnitude-thresholds";
+import { trackEvent } from "@/lib/analytics";
+import {
+  LayersAnimatedIcon,
+  LocateAnimatedIcon,
+} from "@/components/icons/AnimatedIcons";
 import { AlertCircle, Loader2, Map as MapIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 interface MapComponentProps {
   earthquakes: Earthquake[];
@@ -21,6 +32,12 @@ interface MapComponentProps {
   onMarkerClick: (earthquake: Earthquake) => void;
   isDataLoading?: boolean;
   isVisible?: boolean;
+}
+
+interface OverlayToggles {
+  provinces: boolean;
+  cities: boolean;
+  faults: boolean;
 }
 
 const OSM_FALLBACK_STYLE: maplibregl.StyleSpecification = {
@@ -51,21 +68,36 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-function prefersDarkMode(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    (document.documentElement.classList.contains("dark") ||
-      window.matchMedia("(prefers-color-scheme: dark)").matches)
-  );
+/**
+ * Picks a font stack that already exists in the active MapLibre style so text labels
+ * never fail silently due to missing glyphs.
+ */
+function detectStyleFont(mapInstance: maplibregl.Map): string[] | null {
+  const style = mapInstance.getStyle();
+  if (!style?.glyphs || !style.layers) return null;
+
+  for (const layer of style.layers) {
+    if (layer.type === "symbol" && layer.layout && "text-font" in layer.layout) {
+      const font = layer.layout["text-font"];
+      if (Array.isArray(font) && font.length > 0 && typeof font[0] === "string") {
+        return font as string[];
+      }
+    }
+  }
+  return ["Noto Sans Regular"];
 }
 
 /**
- * Adds the Nepal-only inverse mask, 7 province boundaries, national border,
- * and province labels on top of the active map style.
+ * Adds Nepal-only inverse mask, 7-province boundaries & labels, major cities,
+ * and Himalayan tectonic fault lines to the active MapLibre style.
  */
-function applyNepalOverlayLayers(mapInstance: maplibregl.Map) {
-  const isDark = prefersDarkMode();
+function applyNepalOverlayLayers(
+  mapInstance: maplibregl.Map,
+  overlays: OverlayToggles
+) {
+  const fontStack = detectStyleFont(mapInstance);
 
+  // Sources
   if (!mapInstance.getSource("nepal-mask")) {
     mapInstance.addSource("nepal-mask", {
       type: "geojson",
@@ -76,6 +108,7 @@ function applyNepalOverlayLayers(mapInstance: maplibregl.Map) {
     mapInstance.addSource("nepal-provinces", {
       type: "geojson",
       data: NEPAL_PROVINCES_GEOJSON,
+      generateId: true,
     });
   }
   if (!mapInstance.getSource("nepal-border")) {
@@ -90,29 +123,48 @@ function applyNepalOverlayLayers(mapInstance: maplibregl.Map) {
       data: NEPAL_PROVINCE_LABELS_GEOJSON,
     });
   }
+  if (!mapInstance.getSource("nepal-faults")) {
+    mapInstance.addSource("nepal-faults", {
+      type: "geojson",
+      data: NEPAL_FAULTS_GEOJSON,
+    });
+  }
+  if (!mapInstance.getSource("nepal-cities")) {
+    mapInstance.addSource("nepal-cities", {
+      type: "geojson",
+      data: NEPAL_CITIES_GEOJSON,
+    });
+  }
 
-  // 1. Inverse mask covering everything outside Nepal
+  // 1. Inverse mask hiding areas outside Nepal in warm alabaster
   if (!mapInstance.getLayer("nepal-mask-fill")) {
     mapInstance.addLayer({
       id: "nepal-mask-fill",
       type: "fill",
       source: "nepal-mask",
       paint: {
-        "fill-color": isDark ? "#111722" : "#f6f8fb",
+        "fill-color": "#f6f5f0",
         "fill-opacity": 1,
       },
     });
   }
 
-  // 2. Subtle tint & region boundary lines for Nepal's 7 provinces
+  // 2. Interactive 7-province fill & hover highlight
+  const provinceVis = overlays.provinces ? "visible" : "none";
   if (!mapInstance.getLayer("nepal-provinces-fill")) {
     mapInstance.addLayer({
       id: "nepal-provinces-fill",
       type: "fill",
       source: "nepal-provinces",
+      layout: { visibility: provinceVis },
       paint: {
-        "fill-color": isDark ? "#60a5fa" : "#1e3a5f",
-        "fill-opacity": 0.035,
+        "fill-color": "#155e75",
+        "fill-opacity": [
+          "case",
+          ["boolean", ["feature-state", "hover"], false],
+          0.11,
+          0.025,
+        ],
       },
     });
   }
@@ -122,48 +174,110 @@ function applyNepalOverlayLayers(mapInstance: maplibregl.Map) {
       id: "nepal-provinces-line",
       type: "line",
       source: "nepal-provinces",
+      layout: { visibility: provinceVis },
       paint: {
-        "line-color": isDark ? "#94a3b8" : "#475569",
-        "line-width": 1.15,
-        "line-opacity": 0.6,
+        "line-color": "#475569",
+        "line-width": 1.1,
+        "line-opacity": 0.55,
         "line-dasharray": [3, 2],
       },
     });
   }
 
-  // 3. Crisp outer national border of Nepal
+  // 3. Himalayan Fault Belt (MCT & MFT)
+  const faultVis = overlays.faults ? "visible" : "none";
+  if (!mapInstance.getLayer("nepal-faults-line")) {
+    mapInstance.addLayer({
+      id: "nepal-faults-line",
+      type: "line",
+      source: "nepal-faults",
+      layout: {
+        visibility: faultVis,
+        "line-cap": "round",
+        "line-join": "round",
+      },
+      paint: {
+        "line-color": "#c2410c",
+        "line-width": 1.6,
+        "line-opacity": 0.55,
+        "line-dasharray": [4, 3],
+      },
+    });
+  }
+
+  // 4. Crisp outer national border of Nepal
   if (!mapInstance.getLayer("nepal-border-line")) {
     mapInstance.addLayer({
       id: "nepal-border-line",
       type: "line",
       source: "nepal-border",
       paint: {
-        "line-color": isDark ? "#cbd5e1" : "#1e3a5f",
+        "line-color": "#155e75",
         "line-width": 2,
         "line-opacity": 0.9,
       },
     });
   }
 
-  // 4. Province labels (only if the active style provides font glyphs)
-  const style = mapInstance.getStyle();
-  if (style?.glyphs && !mapInstance.getLayer("nepal-province-labels-text")) {
+  // 5. Major Cities dots & labels
+  const cityVis = overlays.cities ? "visible" : "none";
+  if (!mapInstance.getLayer("nepal-cities-circle")) {
+    mapInstance.addLayer({
+      id: "nepal-cities-circle",
+      type: "circle",
+      source: "nepal-cities",
+      layout: { visibility: cityVis },
+      paint: {
+        "circle-radius": ["case", ["get", "capital"], 4.5, 3],
+        "circle-color": ["case", ["get", "capital"], "#155e75", "#475569"],
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 1.5,
+      },
+    });
+  }
+
+  if (fontStack && !mapInstance.getLayer("nepal-cities-label")) {
+    mapInstance.addLayer({
+      id: "nepal-cities-label",
+      type: "symbol",
+      source: "nepal-cities",
+      layout: {
+        visibility: cityVis,
+        "text-field": ["get", "name"],
+        "text-font": fontStack,
+        "text-size": ["case", ["get", "capital"], 11.5, 10],
+        "text-offset": [0, 1.15],
+        "text-anchor": "top",
+        "text-allow-overlap": false,
+      },
+      paint: {
+        "text-color": "#1e293b",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 1.4,
+      },
+    });
+  }
+
+  // 6. Province labels
+  if (fontStack && !mapInstance.getLayer("nepal-province-labels-text")) {
     mapInstance.addLayer({
       id: "nepal-province-labels-text",
       type: "symbol",
       source: "nepal-province-labels",
       layout: {
+        visibility: provinceVis,
         "text-field": ["get", "name"],
-        "text-size": ["interpolate", ["linear"], ["zoom"], 6, 10, 8, 12],
+        "text-font": fontStack,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 5.5, 9.5, 8, 12],
         "text-transform": "uppercase",
-        "text-letter-spacing": 0.08,
+        "text-letter-spacing": 0.12,
         "text-allow-overlap": false,
       },
       paint: {
-        "text-color": isDark ? "#cbd5e1" : "#334155",
-        "text-halo-color": isDark ? "#0f172a" : "#ffffff",
-        "text-halo-width": 1.4,
-        "text-opacity": 0.85,
+        "text-color": "#0f4c5c",
+        "text-halo-color": "rgba(255, 255, 255, 0.92)",
+        "text-halo-width": 1.6,
+        "text-opacity": 0.78,
       },
     });
   }
@@ -179,29 +293,77 @@ export default function MapComponent({
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<{ [key: string]: maplibregl.Marker }>({});
+  const hoveredProvinceIdRef = useRef<number | string | null>(null);
   const [isMapReady, setIsMapReady] = useState(false);
   const isMapReadyRef = useRef(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [hoveredProvince, setHoveredProvince] = useState<string | null>(null);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [overlays, setOverlays] = useState<OverlayToggles>({
+    provinces: true,
+    cities: true,
+    faults: true,
+  });
+  const overlaysRef = useRef(overlays);
+  overlaysRef.current = overlays;
+
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const fallbackAppliedRef = useRef(false);
   const apiKey = import.meta.env.VITE_MAPTILER_API_KEY;
+  const shouldReduceMotion = useReducedMotion();
 
-  // Computes and locks minZoom so the user can always view all of Nepal, never further out
-  const syncNepalZoomFloor = useCallback((mapInstance: maplibregl.Map, fit = false) => {
+  const syncNepalZoomFloor = useCallback(
+    (mapInstance: maplibregl.Map, fit = false) => {
+      const isCompact =
+        mapContainer.current !== null && mapContainer.current.clientWidth < 520;
+      const pad = isCompact
+        ? { top: 56, bottom: 44, left: 24, right: 24 }
+        : { top: 52, bottom: 56, left: 52, right: 52 };
+      const camera = mapInstance.cameraForBounds(NEPAL_BOUNDS, { padding: pad });
+      const floorZoom = camera?.zoom ? Math.max(4.0, camera.zoom - 0.5) : 4.8;
+      mapInstance.setMinZoom(floorZoom);
+
+      if (fit) {
+        mapInstance.fitBounds(NEPAL_BOUNDS, {
+          padding: pad,
+          duration: 0,
+        });
+      }
+    },
+    []
+  );
+
+  const handleResetView = useCallback(() => {
+    if (!map.current) return;
     const isCompact =
       mapContainer.current !== null && mapContainer.current.clientWidth < 520;
-    const pad = isCompact ? 18 : 32;
-    const camera = mapInstance.cameraForBounds(NEPAL_BOUNDS, { padding: pad });
-    const floorZoom = camera?.zoom ? Math.max(4.0, camera.zoom - 0.1) : 5.0;
-    mapInstance.setMinZoom(floorZoom);
-
-    if (fit) {
-      mapInstance.fitBounds(NEPAL_BOUNDS, {
-        padding: pad,
-        duration: 0,
-      });
-    }
+    const pad = isCompact
+      ? { top: 56, bottom: 44, left: 24, right: 24 }
+      : { top: 52, bottom: 56, left: 52, right: 52 };
+    map.current.fitBounds(NEPAL_BOUNDS, {
+      padding: pad,
+      duration: prefersReducedMotion() ? 0 : 500,
+    });
   }, []);
+
+  // Sync overlay visibility toggles directly on MapLibre layers
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !isMapReady) return;
+
+    const setVis = (id: string, visible: boolean) => {
+      if (m.getLayer(id)) {
+        m.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+      }
+    };
+
+    setVis("nepal-provinces-fill", overlays.provinces);
+    setVis("nepal-provinces-line", overlays.provinces);
+    setVis("nepal-province-labels-text", overlays.provinces);
+    setVis("nepal-cities-circle", overlays.cities);
+    setVis("nepal-cities-label", overlays.cities);
+    setVis("nepal-faults-line", overlays.faults);
+  }, [overlays, isMapReady]);
 
   // Render markers cleanly without touching the root element's transform
   const renderMarkers = useCallback(() => {
@@ -228,9 +390,9 @@ export default function MapComponent({
 
       if (inner && !reducedMotion) {
         inner.style.opacity = "0";
-        inner.style.transform = "scale(0.6)";
+        inner.style.transform = "scale(0.65)";
         inner.style.transition =
-          "opacity 220ms cubic-bezier(0.25, 1, 0.5, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1)";
+          "opacity 200ms cubic-bezier(0.25, 1, 0.5, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
       }
 
       const popupContent = createPopupContent(earthquake, () =>
@@ -250,7 +412,6 @@ export default function MapComponent({
         .setPopup(popup)
         .addTo(map.current!);
 
-      // Only show hover tooltip for fine mouse pointers; touch taps open the fluid sheet directly
       el.addEventListener("pointerenter", (e) => {
         if (e.pointerType === "mouse" && !popup.isOpen()) {
           marker.togglePopup();
@@ -282,7 +443,7 @@ export default function MapComponent({
       markersRef.current[earthquake.id] = marker;
 
       if (inner && !reducedMotion) {
-        const delay = Math.min(index * 20, 240);
+        const delay = Math.min(index * 18, 220);
         const timeout = setTimeout(() => {
           inner.style.opacity = "1";
           inner.style.transform = "scale(1)";
@@ -303,18 +464,21 @@ export default function MapComponent({
     let mapInstance: maplibregl.Map;
     try {
       const isCompact = mapContainer.current.clientWidth < 520;
+      const initialPad = isCompact
+        ? { top: 56, bottom: 44, left: 24, right: 24 }
+        : { top: 52, bottom: 56, left: 52, right: 52 };
       mapInstance = new maplibregl.Map({
         container: mapContainer.current,
         style: initialStyle,
         bounds: NEPAL_BOUNDS,
-        fitBoundsOptions: { padding: isCompact ? 16 : 28 },
+        fitBoundsOptions: { padding: initialPad },
         maxBounds: NEPAL_MAX_BOUNDS,
         maxZoom: 13,
         dragRotate: false,
         pitchWithRotate: false,
         attributionControl: {
           compact: true,
-          customAttribution: "© Earthquake Data from USGS",
+          customAttribution: "© USGS · Survey Dept. of Nepal",
         },
       });
     } catch (err) {
@@ -341,15 +505,55 @@ export default function MapComponent({
     };
 
     mapInstance.on("style.load", () => {
-      applyNepalOverlayLayers(mapInstance);
+      applyNepalOverlayLayers(mapInstance, overlaysRef.current);
       syncNepalZoomFloor(mapInstance, true);
       markReady();
     });
 
     mapInstance.on("load", markReady);
 
+    // Interactive province hover highlight (desktop pointers)
+    mapInstance.on("mousemove", "nepal-provinces-fill", (e) => {
+      if (!e.features || e.features.length === 0) return;
+      const feature = e.features[0];
+      const nextId = feature.id ?? null;
+
+      if (
+        hoveredProvinceIdRef.current !== null &&
+        hoveredProvinceIdRef.current !== nextId
+      ) {
+        mapInstance.setFeatureState(
+          { source: "nepal-provinces", id: hoveredProvinceIdRef.current },
+          { hover: false }
+        );
+      }
+
+      if (nextId !== null) {
+        hoveredProvinceIdRef.current = nextId;
+        mapInstance.setFeatureState(
+          { source: "nepal-provinces", id: nextId },
+          { hover: true }
+        );
+      }
+
+      const name = feature.properties?.name;
+      if (typeof name === "string") {
+        setHoveredProvince(name);
+      }
+    });
+
+    mapInstance.on("mouseleave", "nepal-provinces-fill", () => {
+      if (hoveredProvinceIdRef.current !== null) {
+        mapInstance.setFeatureState(
+          { source: "nepal-provinces", id: hoveredProvinceIdRef.current },
+          { hover: false }
+        );
+        hoveredProvinceIdRef.current = null;
+      }
+      setHoveredProvince(null);
+    });
+
     mapInstance.on("error", (e) => {
-      // If MapTiler style fails to load, gracefully fall back to OSM raster tiles once
       if (!fallbackAppliedRef.current && apiKey && !isMapReadyRef.current) {
         fallbackAppliedRef.current = true;
         console.warn("MapTiler style failed, switching to fallback tiles:", e);
@@ -359,7 +563,6 @@ export default function MapComponent({
 
     map.current = mapInstance;
 
-    // Keep map canvas and Nepal zoom floor synced with container resizes / rotation
     const resizeObserver = new ResizeObserver(() => {
       mapInstance.resize();
       if (isMapReadyRef.current) {
@@ -379,19 +582,16 @@ export default function MapComponent({
     };
   }, [apiKey, syncNepalZoomFloor]);
 
-  // Re-render markers whenever earthquakes change
   useEffect(() => {
     renderMarkers();
   }, [renderMarkers]);
 
-  // Ensure crisp resize when switching back from List view
   useEffect(() => {
     if (isVisible && map.current) {
       map.current.resize();
     }
   }, [isVisible]);
 
-  // Smoothly focus selected earthquake on the map
   useEffect(() => {
     if (!selectedEarthquake || !map.current) return;
     const [lng, lat] = selectedEarthquake.coordinates;
@@ -400,14 +600,22 @@ export default function MapComponent({
     map.current.flyTo({
       center: [lng, lat],
       zoom: Math.max(map.current.getZoom(), 8),
-      duration: prefersReducedMotion() ? 0 : 600,
+      duration: prefersReducedMotion() ? 0 : 550,
       essential: true,
     });
   }, [selectedEarthquake]);
 
+  const toggleOverlay = (key: keyof OverlayToggles) => {
+    setOverlays((prev) => {
+      const next = !prev[key];
+      trackEvent("map_overlay_toggle", { overlay: key, enabled: next });
+      return { ...prev, [key]: next };
+    });
+  };
+
   return (
-    <div className="relative w-full h-full bg-muted/20">
-      {/* 1. Underlying MapLibre Canvas Container */}
+    <div className="relative w-full h-full bg-[#f6f5f0]">
+      {/* MapLibre Canvas */}
       <div
         ref={mapContainer}
         className="w-full h-full"
@@ -415,7 +623,131 @@ export default function MapComponent({
         aria-label="Interactive seismic map of Nepal"
       />
 
-      {/* 2. WebGL / Map Engine Fallback State */}
+      {/* Top-Left Floating Map Controls: Overlay Layers + Live Status / Province Indicator */}
+      {isMapReady && !mapError && (
+        <div className="absolute top-3 left-3 z-20 flex flex-col items-start gap-2 pointer-events-none">
+          <div className="flex items-center gap-2 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() => setLayersOpen((v) => !v)}
+              aria-expanded={layersOpen}
+              aria-label="Toggle map overlays"
+              className="apple-glass-pill inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-lg text-xs font-medium text-foreground cursor-pointer hover:bg-card transition-colors tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <LayersAnimatedIcon className="size-3.5 text-primary" active={layersOpen} />
+              <span>Overlays</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetView}
+              aria-label="Reset map view to Nepal"
+              title="Fit Nepal"
+              className="apple-glass-pill inline-flex items-center justify-center size-9 rounded-lg text-foreground cursor-pointer hover:bg-card transition-colors tactile-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <LocateAnimatedIcon className="size-3.5 text-primary" />
+            </button>
+
+            {isDataLoading && (
+              <div className="apple-glass-pill inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-lg text-xs font-medium text-foreground">
+                <Loader2 className="size-3.5 animate-spin text-primary shrink-0" />
+                <span className="hidden sm:inline">Updating…</span>
+              </div>
+            )}
+
+            {!isDataLoading && hoveredProvince && (
+              <div className="apple-glass-pill hidden sm:inline-flex items-center px-2.5 min-h-[36px] rounded-lg text-xs font-medium text-foreground">
+                {hoveredProvince} Province
+              </div>
+            )}
+          </div>
+
+          <AnimatePresence>
+            {layersOpen && (
+              <motion.div
+                initial={
+                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }
+                }
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={
+                  shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }
+                }
+                transition={{ duration: 0.16 }}
+                className="apple-glass rounded-xl p-2 pointer-events-auto flex flex-col gap-1 min-w-[168px]"
+              >
+                {(
+                  [
+                    { key: "provinces", label: "7 Provinces", swatch: "#155e75" },
+                    { key: "cities", label: "Major Cities", swatch: "#475569" },
+                    { key: "faults", label: "Himalayan Faults", swatch: "#c2410c" },
+                  ] as const
+                ).map(({ key, label, swatch }) => {
+                  const active = overlays[key];
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="switch"
+                      aria-checked={active}
+                      onClick={() => toggleOverlay(key)}
+                      className="flex items-center justify-between gap-3 px-2.5 py-1.5 min-h-[34px] rounded-lg text-xs font-medium text-foreground hover:bg-muted/70 transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="size-2 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: swatch,
+                            opacity: active ? 1 : 0.3,
+                          }}
+                        />
+                        <span className={active ? "text-foreground" : "text-muted-foreground"}>
+                          {label}
+                        </span>
+                      </span>
+                      <span
+                        className={`w-7 h-4 rounded-full p-0.5 transition-colors ${
+                          active ? "bg-primary" : "bg-border"
+                        }`}
+                      >
+                        <span
+                          className={`block size-3 rounded-full bg-white shadow-2xs transition-transform ${
+                            active ? "translate-x-3" : "translate-x-0"
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
+
+      {/* Bottom-Left Compact Magnitude Scale (hidden when details sheet is open on small phones) */}
+      {isMapReady && !mapError && !selectedEarthquake && (
+        <div className="hidden sm:flex absolute bottom-10 left-3 z-10 pointer-events-none">
+          <div className="apple-glass-pill flex items-center gap-3 px-3 py-1.5 rounded-lg text-[11px] font-medium text-foreground">
+            <span className="text-muted-foreground">Magnitude</span>
+            {MAGNITUDE_THRESHOLDS.slice()
+              .reverse()
+              .map((level) => (
+                <span
+                  key={level.id}
+                  className="inline-flex items-center gap-1.5 tabular-nums"
+                >
+                  <span
+                    className="size-2.5 rounded-full shrink-0"
+                    style={{ background: level.markerBg }}
+                  />
+                  <span>{level.rangeLabel}</span>
+                </span>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {/* WebGL / Map Engine Fallback State */}
       {mapError && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-card p-6 text-center">
           <div className="max-w-sm space-y-3">
@@ -432,29 +764,19 @@ export default function MapComponent({
         </div>
       )}
 
-      {/* 3. Pre-initialization Map Skeleton Placeholder */}
+      {/* Pre-initialization Map Skeleton Placeholder */}
       {!isMapReady && !mapError && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-card">
           <div className="flex flex-col items-center gap-3 p-6 text-center">
-            <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary">
-              <MapIcon className="size-6" />
+            <div className="size-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+              <MapIcon className="size-5" />
             </div>
             <div className="space-y-1.5">
               <p className="text-sm font-semibold text-foreground">
-                Loading Seismic Map…
+                Loading Nepal Seismic Map…
               </p>
               <Skeleton className="h-3 w-44 mx-auto" />
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* 4. In-Map Live Data Updating Pill Overlay */}
-      {isMapReady && isDataLoading && (
-        <div className="absolute top-3 left-3 z-20 pointer-events-none animate-in fade-in duration-200">
-          <div className="apple-glass-pill flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium text-foreground">
-            <Loader2 className="size-3.5 animate-spin text-primary shrink-0" />
-            <span>Updating telemetry…</span>
           </div>
         </div>
       )}
