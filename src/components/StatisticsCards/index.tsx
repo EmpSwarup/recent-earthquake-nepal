@@ -1,8 +1,4 @@
-import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Earthquake } from "@/types/earthquake";
 import { getMagnitudeInfo } from "@/lib/earthquake-utils";
@@ -23,7 +19,8 @@ export default function StatisticsCards({
       ? Math.max(...earthquakes.map((eq) => eq.magnitude))
       : 0;
 
-  const maxMagInfo = earthquakes.length > 0 ? getMagnitudeInfo(maxMagnitude) : null;
+  const maxMagInfo =
+    earthquakes.length > 0 ? getMagnitudeInfo(maxMagnitude) : null;
 
   const latestEarthquake =
     earthquakes.length > 0
@@ -41,15 +38,18 @@ export default function StatisticsCards({
       : "0.0";
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
       {/* 1. Total Earthquakes */}
-      <Card className="min-h-[108px] flex flex-col justify-between hover:border-border transition-colors">
+      <Card className="min-h-[108px] flex flex-col justify-between rounded-2xl">
         <CardHeader className="p-4 pb-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-muted-foreground">
               Total Events
             </span>
-            <div className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <div
+              className="size-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
               <Activity className="size-3.5" />
             </div>
           </div>
@@ -74,10 +74,10 @@ export default function StatisticsCards({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.18 }}
                 className="space-y-0.5"
               >
-                <div className="text-2xl font-bold tracking-tight text-foreground leading-none">
+                <div className="text-2xl font-bold tracking-[-0.02em] text-foreground leading-none tabular-nums">
                   {earthquakes.length}
                 </div>
                 <p className="text-[11px] text-muted-foreground">
@@ -90,18 +90,19 @@ export default function StatisticsCards({
       </Card>
 
       {/* 2. Strongest Event */}
-      <Card className="min-h-[108px] flex flex-col justify-between hover:border-border transition-colors">
+      <Card className="min-h-[108px] flex flex-col justify-between rounded-2xl">
         <CardHeader className="p-4 pb-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-muted-foreground">
               Strongest
             </span>
             <div
               className={`size-7 rounded-lg flex items-center justify-center shrink-0 transition-colors duration-200 ${
                 maxMagInfo && !loading
-                  ? maxMagInfo.bgClass + " " + maxMagInfo.textClass
+                  ? `${maxMagInfo.bgClass} ${maxMagInfo.textClass}`
                   : "bg-muted text-muted-foreground"
               }`}
+              aria-hidden="true"
             >
               <Flame className="size-3.5" />
             </div>
@@ -127,15 +128,17 @@ export default function StatisticsCards({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.18 }}
                 className="space-y-0.5"
               >
-                <div className="flex items-baseline gap-1.5 leading-none">
-                  <span className="text-2xl font-bold tracking-tight text-foreground">
+                <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-0.5 leading-none">
+                  <span className="text-2xl font-bold tracking-[-0.02em] text-foreground tabular-nums">
                     M {maxMagnitude.toFixed(1)}
                   </span>
-                  <span className={`text-[11px] font-semibold ${maxMagInfo?.textClass}`}>
-                    ({maxMagInfo?.label})
+                  <span
+                    className={`text-[11px] font-semibold ${maxMagInfo?.textClass}`}
+                  >
+                    {maxMagInfo?.label}
                   </span>
                 </div>
                 <p className="text-[11px] text-muted-foreground truncate">
@@ -148,11 +151,15 @@ export default function StatisticsCards({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.18 }}
                 className="space-y-0.5"
               >
-                <div className="text-xl font-bold text-muted-foreground leading-none">—</div>
-                <p className="text-[11px] text-muted-foreground">No events recorded</p>
+                <div className="text-xl font-bold text-muted-foreground leading-none">
+                  —
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  No events recorded
+                </p>
               </motion.div>
             )}
           </AnimatePresence>
@@ -160,13 +167,16 @@ export default function StatisticsCards({
       </Card>
 
       {/* 3. Most Recent Event */}
-      <Card className="min-h-[108px] flex flex-col justify-between hover:border-border transition-colors">
+      <Card className="min-h-[108px] flex flex-col justify-between rounded-2xl">
         <CardHeader className="p-4 pb-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-muted-foreground">
               Latest Activity
             </span>
-            <div className="size-7 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0">
+            <div
+              className="size-7 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
               <Clock className="size-3.5 text-muted-foreground" />
             </div>
           </div>
@@ -191,15 +201,15 @@ export default function StatisticsCards({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.18 }}
                 className="space-y-0.5"
               >
-                <div className="text-sm font-semibold text-foreground truncate leading-snug">
+                <div className="text-sm font-semibold text-foreground truncate leading-snug tabular-nums">
                   {new Date(latestEarthquake.time).toLocaleDateString("en-US", {
                     month: "short",
                     day: "numeric",
                   })}{" "}
-                  at{" "}
+                  ·{" "}
                   {new Date(latestEarthquake.time).toLocaleTimeString("en-US", {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -215,11 +225,15 @@ export default function StatisticsCards({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.18 }}
                 className="space-y-0.5"
               >
-                <div className="text-xl font-bold text-muted-foreground leading-none">—</div>
-                <p className="text-[11px] text-muted-foreground">No recent events</p>
+                <div className="text-xl font-bold text-muted-foreground leading-none">
+                  —
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  No recent events
+                </p>
               </motion.div>
             )}
           </AnimatePresence>
@@ -227,13 +241,16 @@ export default function StatisticsCards({
       </Card>
 
       {/* 4. Average Depth */}
-      <Card className="min-h-[108px] flex flex-col justify-between hover:border-border transition-colors">
+      <Card className="min-h-[108px] flex flex-col justify-between rounded-2xl">
         <CardHeader className="p-4 pb-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-muted-foreground">
-              Avg Hypocenter Depth
+              Avg Focal Depth
             </span>
-            <div className="size-7 rounded-lg bg-secondary text-secondary-foreground flex items-center justify-center shrink-0">
+            <div
+              className="size-7 rounded-lg bg-secondary text-secondary-foreground flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
               <ArrowDownToLine className="size-3.5" />
             </div>
           </div>
@@ -258,15 +275,17 @@ export default function StatisticsCards({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.18 }}
                 className="space-y-0.5"
               >
-                <div className="text-2xl font-bold tracking-tight text-foreground leading-none">
+                <div className="text-2xl font-bold tracking-[-0.02em] text-foreground leading-none tabular-nums">
                   {avgDepth}{" "}
-                  <span className="text-xs font-normal text-muted-foreground">km</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    km
+                  </span>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Mean focal depth
+                  Mean hypocenter depth
                 </p>
               </motion.div>
             ) : (
@@ -275,11 +294,15 @@ export default function StatisticsCards({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.18 }}
                 className="space-y-0.5"
               >
-                <div className="text-xl font-bold text-muted-foreground leading-none">—</div>
-                <p className="text-[11px] text-muted-foreground">No depth data</p>
+                <div className="text-xl font-bold text-muted-foreground leading-none">
+                  —
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  No depth data
+                </p>
               </motion.div>
             )}
           </AnimatePresence>
