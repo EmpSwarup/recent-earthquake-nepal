@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { AlertCircle, Calendar, RefreshCw, List, Map as MapIcon } from "lucide-react";
+import { AlertCircle, Calendar, RefreshCw } from "lucide-react";
 import MapComponent from "../MapComponent";
 import FilterTabs from "../FilterTabs";
 import StatisticsCards from "../StatisticsCards";
@@ -47,7 +47,9 @@ export default function EarthquakeMap() {
       } catch (err: unknown) {
         if (!isCancelled) {
           console.error("Initial range resolution failed:", err);
-          setError("Unable to connect to USGS telemetry feed. Please verify your connection.");
+          setError(
+            "Unable to connect to USGS telemetry feed. Please verify your connection."
+          );
         }
       } finally {
         if (!isCancelled) {
@@ -64,244 +66,251 @@ export default function EarthquakeMap() {
   }, []);
 
   // 2. Direct manual tab filter selection
-  const handleFilterSelect = useCallback(async (newFilterId: string, bypassCache = false) => {
-    setActiveFilter(newFilterId);
-    setError(null);
+  const handleFilterSelect = useCallback(
+    async (newFilterId: string, bypassCache = false) => {
+      setActiveFilter(newFilterId);
+      setError(null);
 
-    // Fast synchronous path if already in session cache
-    const cached = getCachedEarthquakesForRange(newFilterId);
-    if (cached && !bypassCache) {
-      setEarthquakes(cached);
-      setLoading(false);
-      setSelectedEarthquake((prev) =>
-        prev && cached.some((eq) => eq.id === prev.id) ? prev : null
-      );
-      return;
-    }
+      // Fast synchronous path if already in session cache
+      const cached = getCachedEarthquakesForRange(newFilterId);
+      if (cached && !bypassCache) {
+        setEarthquakes(cached);
+        setLoading(false);
+        setSelectedEarthquake((prev) =>
+          prev && cached.some((eq) => eq.id === prev.id) ? prev : null
+        );
+        return;
+      }
 
-    setLoading(true);
-    try {
-      const data = await fetchEarthquakesForRange(newFilterId, { bypassCache });
-      setEarthquakes(data);
+      setLoading(true);
+      try {
+        const data = await fetchEarthquakesForRange(newFilterId, {
+          bypassCache,
+        });
+        setEarthquakes(data);
 
-      setSelectedEarthquake((prev) =>
-        prev && data.some((eq) => eq.id === prev.id) ? prev : null
-      );
-    } catch (err: unknown) {
-      console.error(`Failed to fetch earthquakes for ${newFilterId}:`, err);
-      setError(`Failed to retrieve data for the selected period. Please try again.`);
-    } finally {
-      setLoading(false);
-    }
+        setSelectedEarthquake((prev) =>
+          prev && data.some((eq) => eq.id === prev.id) ? prev : null
+        );
+      } catch (err: unknown) {
+        console.error(`Failed to fetch earthquakes for ${newFilterId}:`, err);
+        setError(
+          "Failed to retrieve data for the selected period. Please try again."
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  const handleMarkerClick = useCallback((earthquake: Earthquake) => {
+    setSelectedEarthquake(earthquake);
   }, []);
 
-  const handleMarkerClick = (earthquake: Earthquake) => {
-    setSelectedEarthquake(earthquake);
-  };
-
-  const closeDetails = () => {
+  const closeDetails = useCallback(() => {
     setSelectedEarthquake(null);
-  };
+  }, []);
 
-  const handleRetry = () => {
+  const handleRetry = useCallback(() => {
     clearEarthquakeCache();
     handleFilterSelect(activeFilter, true);
-  };
+  }, [activeFilter, handleFilterSelect]);
+
+  const activeFilterLabel =
+    DATE_FILTERS.find((f) => f.id === activeFilter)?.label ?? "";
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 flex flex-col min-h-screen">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col min-h-[100dvh]">
       {/* 1. Header / Navbar */}
-      <Navbar totalCount={earthquakes.length} loading={loading} />
+      <Navbar
+        totalCount={earthquakes.length}
+        loading={loading}
+        onRefresh={handleRetry}
+      />
 
-      <main className="flex flex-col gap-4 flex-grow">
-        {/* 2. Controls / Filter Bar & View Mode Toggle */}
+      <main className="flex flex-col gap-4 flex-1">
+        {/* 2. Unified Controls: Time Range + View Switcher */}
         <div className="space-y-2">
           <FilterTabs
             activeFilter={activeFilter}
             setActiveFilter={handleFilterSelect}
+            viewMode={viewMode}
+            setViewMode={setViewMode}
             loading={loading}
-            totalCount={earthquakes.length}
           />
 
-          <div className="flex items-center justify-between px-1">
-            <div className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
-              <Calendar className="size-3.5 text-primary" />
-              <span>
-                Active Range:{" "}
-                <strong className="text-foreground">
-                  {DATE_FILTERS.find((f) => f.id === activeFilter)?.label}
+          <div
+            className="flex items-center justify-between px-1 text-xs text-muted-foreground font-medium"
+            aria-live="polite"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Calendar className="size-3.5 text-primary shrink-0" />
+              <span className="truncate">
+                Showing{" "}
+                <strong className="text-foreground font-semibold">
+                  {activeFilterLabel}
                 </strong>
+                {!loading && !error && (
+                  <span className="tabular-nums">
+                    {" "}
+                    · {earthquakes.length}{" "}
+                    {earthquakes.length === 1 ? "earthquake" : "earthquakes"}
+                  </span>
+                )}
               </span>
-              {!loading && !error && (
-                <>
-                  <span className="text-border">•</span>
-                  <span>{earthquakes.length} detected</span>
-                </>
-              )}
             </div>
-
-            {/* View Mode Toggle */}
-            <div className="flex items-center gap-1 bg-muted/60 p-0.5 rounded-lg border border-border/60">
-              <button
-                type="button"
-                onClick={() => setViewMode("map")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === "map"
-                    ? "bg-card text-foreground shadow-xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <MapIcon className="size-3" />
-                <span>Map</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                  viewMode === "list"
-                    ? "bg-card text-foreground shadow-xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <List className="size-3" />
-                <span>List</span>
-              </button>
-            </div>
+            {loading && (
+              <span className="text-xs text-muted-foreground shrink-0">
+                Updating…
+              </span>
+            )}
           </div>
         </div>
 
-        {/* 3. Main Content: Map Container or List View with fixed height to prevent layout shift */}
-        <div className="h-[460px] md:h-[540px] lg:h-[580px] relative w-full rounded-xl overflow-hidden">
-          <AnimatePresence mode="wait">
-            {viewMode === "map" ? (
-              <motion.div
-                key="view-map"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="w-full h-full relative"
-              >
-                {/* MapComponent stays mounted */}
-                <MapComponent
-                  earthquakes={earthquakes}
-                  onMarkerClick={handleMarkerClick}
-                  isDataLoading={loading}
+        {/* 3. Main Content: Map stays mounted underneath to avoid WebGL context churn */}
+        <div className="h-[clamp(360px,56dvh,600px)] relative w-full rounded-2xl overflow-hidden border border-border shadow-xs bg-card">
+          {/* Persistent Map Layer */}
+          <div
+            className={`absolute inset-0 transition-opacity duration-200 ${
+              viewMode === "map"
+                ? "opacity-100 pointer-events-auto"
+                : "opacity-0 pointer-events-none"
+            }`}
+            aria-hidden={viewMode !== "map"}
+          >
+            <MapComponent
+              earthquakes={earthquakes}
+              selectedEarthquake={selectedEarthquake}
+              onMarkerClick={handleMarkerClick}
+              isDataLoading={loading}
+              isVisible={viewMode === "map"}
+            />
+
+            {/* In-Map Error State Overlay */}
+            <AnimatePresence>
+              {error && !loading && viewMode === "map" && (
+                <motion.div
+                  initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
+                  transition={{ duration: 0.2 }}
+                  className="absolute inset-4 z-20 flex items-center justify-center pointer-events-none"
+                >
+                  <div className="apple-glass p-5 rounded-2xl max-w-md text-center pointer-events-auto space-y-3">
+                    <div className="size-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
+                      <AlertCircle className="size-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Unable to Load Seismic Data
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                        {error}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRetry}
+                      className="text-xs gap-1.5 min-h-[38px] px-4 tactile-press"
+                    >
+                      <RefreshCw className="size-3.5" />
+                      <span>Try Again</span>
+                    </Button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* In-Map Empty State Overlay */}
+            <AnimatePresence>
+              {!error && !loading && earthquakes.length === 0 && viewMode === "map" && (
+                <motion.div
+                  initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
+                  transition={{ duration: 0.2 }}
+                  className="absolute inset-4 z-20 flex items-center justify-center pointer-events-none"
+                >
+                  <div className="apple-glass p-5 rounded-2xl max-w-sm text-center pointer-events-auto space-y-3">
+                    <div className="size-10 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
+                      <Calendar className="size-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        No Earthquakes Recorded
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                        No seismic activity was detected in the Nepal region for{" "}
+                        {activeFilterLabel.toLowerCase()}.
+                      </p>
+                    </div>
+                    <div className="flex justify-center gap-2 pt-1">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleFilterSelect("month")}
+                        className="text-xs min-h-[38px] px-3.5 tactile-press"
+                      >
+                        This Month
+                      </Button>
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => handleFilterSelect("year")}
+                        className="text-xs min-h-[38px] px-3.5 tactile-press"
+                      >
+                        This Year
+                      </Button>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Floating / Draggable Earthquake Details Sheet */}
+            <AnimatePresence>
+              {selectedEarthquake && viewMode === "map" && (
+                <EarthquakeDetails
+                  key={selectedEarthquake.id}
+                  earthquake={selectedEarthquake}
+                  onClose={closeDetails}
                 />
+              )}
+            </AnimatePresence>
+          </div>
 
-                {/* In-Map Error State Overlay */}
-                <AnimatePresence>
-                  {error && !loading && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
-                      transition={{ duration: 0.2 }}
-                      className="absolute inset-4 z-20 flex items-center justify-center pointer-events-none"
-                    >
-                      <div className="bg-card/95 backdrop-blur-md border border-destructive/30 p-5 rounded-xl shadow-lg max-w-md text-center pointer-events-auto space-y-3">
-                        <div className="size-10 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mx-auto">
-                          <AlertCircle className="size-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-semibold text-foreground">
-                            Data Fetch Failed
-                          </h3>
-                          <p className="text-xs text-muted-foreground mt-1">{error}</p>
-                        </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={handleRetry}
-                          className="text-xs gap-1.5"
-                        >
-                          <RefreshCw className="size-3.5" />
-                          <span>Retry Request</span>
-                        </Button>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* In-Map Empty State Overlay */}
-                <AnimatePresence>
-                  {!error && !loading && earthquakes.length === 0 && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
-                      transition={{ duration: 0.2 }}
-                      className="absolute inset-4 z-20 flex items-center justify-center pointer-events-none"
-                    >
-                      <div className="bg-card/95 backdrop-blur-md border border-border p-5 rounded-xl shadow-lg max-w-sm text-center pointer-events-auto space-y-3">
-                        <div className="size-10 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
-                          <Calendar className="size-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-semibold text-foreground">
-                            No Recent Earthquakes
-                          </h3>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            No earthquakes recorded in the Nepal region for{" "}
-                            {DATE_FILTERS.find((f) => f.id === activeFilter)?.label.toLowerCase()}.
-                          </p>
-                        </div>
-                        <div className="flex justify-center gap-2 pt-1">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => handleFilterSelect("month")}
-                            className="text-xs"
-                          >
-                            This Month
-                          </Button>
-                          <Button
-                            variant="default"
-                            size="sm"
-                            onClick={() => handleFilterSelect("year")}
-                            className="text-xs"
-                          >
-                            This Year
-                          </Button>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Floating Earthquake Details Drawer with AnimatePresence */}
-                <AnimatePresence>
-                  {selectedEarthquake && (
-                    <EarthquakeDetails
-                      earthquake={selectedEarthquake}
-                      onClose={closeDetails}
-                    />
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            ) : (
+          {/* List View Overlay */}
+          <AnimatePresence>
+            {viewMode === "list" && (
               <motion.div
                 key="view-list"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="h-full bg-card rounded-xl border border-border p-4 overflow-y-auto"
+                transition={{ duration: shouldReduceMotion ? 0.01 : 0.18 }}
+                className="absolute inset-0 z-10 flex flex-col bg-card p-3 sm:p-4"
               >
-                <div className="mb-3">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Recorded Earthquakes List
-                  </h3>
+                <div className="mb-3 shrink-0">
+                  <h2 className="text-sm font-semibold tracking-[-0.01em] text-foreground">
+                    Recorded Earthquakes
+                  </h2>
                   <p className="text-xs text-muted-foreground">
-                    Click any event to inspect its parameters on the map
+                    Select any event to focus and inspect it on the map
                   </p>
                 </div>
 
                 {error && !loading ? (
-                  <div className="p-6 text-center space-y-3">
+                  <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
                     <p className="text-sm text-destructive font-medium">{error}</p>
-                    <Button variant="outline" size="sm" onClick={handleRetry} className="text-xs">
-                      <RefreshCw className="size-3.5 mr-1" /> Retry
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRetry}
+                      className="text-xs min-h-[40px] px-4 tactile-press"
+                    >
+                      <RefreshCw className="size-3.5 mr-1.5" /> Try Again
                     </Button>
                   </div>
                 ) : (
@@ -320,21 +329,28 @@ export default function EarthquakeMap() {
           </AnimatePresence>
         </div>
 
-        {/* 4. Magnitude Scale Legend Card */}
+        {/* 4. Magnitude Scale Legend */}
         <MagnitudeLegend />
 
         {/* 5. Statistics & Telemetry Cards */}
-        <div className="mt-1">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <section aria-labelledby="metrics-heading" className="mt-1">
+          <div className="mb-2.5 flex items-center justify-between px-0.5">
+            <h2
+              id="metrics-heading"
+              className="text-sm font-semibold tracking-[-0.015em] text-foreground"
+            >
               Regional Seismic Metrics
             </h2>
-            <span className="text-[11px] text-muted-foreground">
-              {loading ? "Calculating..." : `${earthquakes.length} events analyzed`}
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {loading
+                ? "Calculating…"
+                : `${earthquakes.length} ${
+                    earthquakes.length === 1 ? "event" : "events"
+                  } analyzed`}
             </span>
           </div>
           <StatisticsCards earthquakes={earthquakes} loading={loading} />
-        </div>
+        </section>
       </main>
 
       {/* 6. Footer */}
