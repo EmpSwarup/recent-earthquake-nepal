@@ -1,8 +1,25 @@
-import { Earthquake, USGSResponse, USGSFeature, DATE_FILTERS } from "@/types/earthquake";
+import { type Earthquake, type USGSResponse, type USGSFeature, DATE_FILTERS } from "../types/earthquake.ts";
+import { NEPAL_BORDER_GEOJSON } from "../data/nepal-geo.ts";
 
 // In-session cache for all date ranges
 const sessionCache: Record<string, { data: Earthquake[]; timestamp: number }> = {};
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes fresh cache
+export const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes fresh cache
+const NEPAL_BORDER_RING = NEPAL_BORDER_GEOJSON.features[0].geometry.coordinates[0];
+
+/**
+ * Ray-casting point-in-polygon check against Nepal's border ring
+ */
+export function isInsideNepal(lon: number, lat: number): boolean {
+  let inside = false;
+  for (let i = 0, j = NEPAL_BORDER_RING.length - 1; i < NEPAL_BORDER_RING.length; j = i++) {
+    const [xi, yi] = NEPAL_BORDER_RING[i];
+    const [xj, yj] = NEPAL_BORDER_RING[j];
+    if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
 
 // Prevent duplicate concurrent full fetches
 let pendingFetchPromise: Promise<Record<string, Earthquake[]>> | null = null;
@@ -46,17 +63,19 @@ export async function refreshAllRangesData(options?: { bypassCache?: boolean }):
   }
 
   const startTime = new Date(now - 365 * 24 * 60 * 60 * 1000);
-  const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${startTime.toISOString()}&minlatitude=26&maxlatitude=30&minlongitude=80&maxlongitude=89`;
+  const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${startTime.toISOString()}&minlatitude=26.3&maxlatitude=30.5&minlongitude=80.0&maxlongitude=88.3`;
 
   pendingFetchPromise = (async () => {
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
       if (!response.ok) {
         throw new Error(`USGS API error: ${response.status} ${response.statusText}`);
       }
 
       const data: USGSResponse = await response.json();
-      const allEvents: Earthquake[] = (data.features || []).map(transformFeature);
+      const allEvents: Earthquake[] = (data.features || [])
+        .map(transformFeature)
+        .filter((eq) => isInsideNepal(eq.coordinates[0], eq.coordinates[1]));
 
       // Pre-compute and populate cache for each time filter
       const dayCutoff = now - 1 * 24 * 60 * 60 * 1000;
@@ -93,7 +112,10 @@ export async function refreshAllRangesData(options?: { bypassCache?: boolean }):
  */
 export function getCachedEarthquakesForRange(filterId: string): Earthquake[] | null {
   const entry = sessionCache[filterId];
-  return entry ? entry.data : null;
+  if (!entry || Date.now() - entry.timestamp >= CACHE_TTL_MS) {
+    return null;
+  }
+  return entry.data;
 }
 
 /**

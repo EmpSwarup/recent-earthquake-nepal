@@ -1,12 +1,104 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
+    <!-- Google tag (GTM-N5XLVFFG) -->
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-N5XLVFFG"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag("js", new Date());
+    </script>
+
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/src/assets/favicon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Recent Earthquake in Nepal Tracker</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+
+    <title>Recent Earthquakes in Nepal — Live USGS Seismic Map</title>
+    <meta
+      name="description"
+      content="Track recent earthquakes in Nepal in real time with live USGS seismic telemetry, an interactive Nepal province map, magnitude filters, focal depth, and epicenter details."
+    />
+    <meta
+      name="keywords"
+      content="recent earthquake nepal, nepal earthquake today, latest earthquake in nepal, usgs nepal earthquake, earthquake map nepal, himalayan seismic monitor"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://recent-earthquake.swarupsapkota.com.np/" />
+
+    <!-- Favicon (served directly from /public for reliable Vercel builds) -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://recent-earthquake.swarupsapkota.com.np/" />
+    <meta property="og:site_name" content="Nepal Seismic Monitor" />
+    <meta property="og:locale" content="en_US" />
+    <meta
+      property="og:title"
+      content="Recent Earthquakes in Nepal — Live USGS Seismic Map"
+    />
+    <meta
+      property="og:description"
+      content="Real-time USGS earthquake tracker for Nepal with interactive 7-province map, magnitude filters, and live seismic metrics."
+    />
+    <meta
+      property="og:image"
+      content="https://recent-earthquake.swarupsapkota.com.np/favicon.png"
+    />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta
+      name="twitter:title"
+      content="Recent Earthquakes in Nepal — Live USGS Seismic Map"
+    />
+    <meta
+      name="twitter:description"
+      content="Real-time USGS earthquake tracker for Nepal with interactive 7-province map, magnitude filters, and live seismic metrics."
+    />
+    <meta
+      name="twitter:image"
+      content="https://recent-earthquake.swarupsapkota.com.np/favicon.png"
+    />
+
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Nepal Seismic Monitor — Recent Earthquakes in Nepal",
+        "url": "https://recent-earthquake.swarupsapkota.com.np/",
+        "description": "Real-time USGS earthquake tracker for Nepal displaying recent seismic events on an interactive Nepal province map with magnitude and time-range filters.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Any",
+        "areaServed": {
+          "@type": "Country",
+          "name": "Nepal"
+        },
+        "isAccessibleForFree": true,
+        "inLanguage": "en"
+      }
+    </script>
   </head>
   <body>
+    <noscript>
+      <iframe
+        src="https://www.googletagmanager.com/ns.html?id=GTM-N5XLVFFG"
+        height="0"
+        width="0"
+        style="display: none; visibility: hidden"
+      ></iframe>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

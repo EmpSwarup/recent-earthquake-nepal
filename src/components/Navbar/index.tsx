@@ -1,48 +1,66 @@
-import { Activity } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import {
+  LiveRadarIcon,
+  RefreshAnimatedIcon,
+  SeismicWaveIcon,
+} from "@/components/icons/AnimatedIcons";
+import { Button } from "@/components/ui/button";
 
 interface NavbarProps {
   totalCount?: number;
   loading?: boolean;
+  onRefresh?: () => void;
 }
 
-export default function Navbar({ totalCount, loading }: NavbarProps) {
+export default function Navbar({ totalCount, loading, onRefresh }: NavbarProps) {
   return (
-    <header className="w-full pb-4 pt-1 border-b border-border/60 mb-5">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="size-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm">
-            <Activity className="h-5 w-5 animate-pulse" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
-                Nepal Seismic Monitor
-              </h1>
-              <Badge variant="outline" className="text-[11px] font-medium border-primary/20 bg-primary/5 text-primary">
-                Himalayan Belt
-              </Badge>
-            </div>
-            <p className="text-xs md:text-sm text-muted-foreground mt-0.5">
-              Real-time USGS earthquake telemetry across Nepal and surrounding regions
+    <header className="w-full pb-4 pt-1 border-b border-border mb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <SeismicWaveIcon className="size-6 text-primary shrink-0" />
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-[22px] font-semibold tracking-[-0.025em] leading-tight text-foreground">
+              Nepal Seismic Monitor
+            </h1>
+            <p className="text-xs sm:text-[13px] text-muted-foreground leading-snug">
+              Live USGS earthquake map for Nepal
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start md:self-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-card border border-border text-xs font-medium text-muted-foreground shadow-xs">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <span>Live Feed</span>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
+          <div
+            role="status"
+            aria-live="polite"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+          >
+            <LiveRadarIcon className="size-4 text-emerald-600 shrink-0" />
+            <span>USGS Live</span>
             {typeof totalCount === "number" && !loading && (
               <>
-                <span className="text-border">•</span>
-                <span className="font-semibold text-foreground">{totalCount} recorded</span>
+                <span className="text-border" aria-hidden="true">
+                  ·
+                </span>
+                <span className="font-semibold text-foreground tabular-nums">
+                  {totalCount} {totalCount === 1 ? "event" : "events"}
+                </span>
               </>
             )}
           </div>
+
+          {onRefresh && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onRefresh}
+              disabled={loading}
+              aria-label="Refresh seismic telemetry"
+              className="h-9 px-3 rounded-lg text-xs font-medium gap-1.5 tactile-press shrink-0"
+            >
+              <RefreshAnimatedIcon className="size-3.5 text-primary" active={loading} />
+              <span>Refresh</span>
+            </Button>
+          )}
         </div>
       </div>
     </header>

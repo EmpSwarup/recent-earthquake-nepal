@@ -1,98 +1,61 @@
-# Recent Earthquake in Nepal Tracker
+# Nepal Seismic Monitor
 
-![Project Screenshot](image.png)
+Real-time earthquake tracker for Nepal using live USGS seismic telemetry, rendered on a Nepal-focused interactive map.
 
-A real-time earthquake monitoring application focused on Nepal, visualizing seismic activity with interactive maps and detailed information.
-
-- [View Live Demo](https://recent-earthquake-nepal.vercel.app/)
+Live demo: https://recent-earthquake.swarupsapkota.com.np/
 
 ## Features
 
-- 🗺️ Interactive map with earthquake locations
-- 🔴 Magnitude-based visualization (size and color)
-- 📅 Filter earthquakes by time period (day, week, month, year)
-- ℹ️ Detailed earthquake information popups
-- 📊 Statistics dashboard showing:
-  - Total earthquakes
-  - Strongest magnitude
-  - Most recent event
-  - Average depth
+- Nepal-bounded interactive map with strict pan/zoom limits, outside-border mask, and 7-province region overlay
+- Severity-scaled earthquake markers with hover popups (desktop) and swipe-to-dismiss details sheet (mobile)
+- Time-range filtering (Past Day, This Week, This Month, This Year) with in-session caching
+- Map and List view modes synced to the same selection
+- Regional metrics: total events, strongest magnitude, latest activity, and average focal depth
+- Automatic light/dark mode and reduced-motion support
 
-## Technologies Used
+## Tech Stack
 
-- ![React](https://img.shields.io/badge/React-19.0-blue)
-- ![TypeScript](https://img.shields.io/badge/TypeScript-5.7.2-blue)
-- ![Vite](https://img.shields.io/badge/Vite-6.2-yellow)
-- ![MapLibre GL](https://img.shields.io/badge/MapLibre_GL-5.2-lightgrey)
-- ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.0-blueviolet)
-- ![USGS API](https://img.shields.io/badge/USGS_Earthquake_API-1.0-green)
+- React 19, TypeScript, Vite
+- MapLibre GL (MapTiler tiles with OpenStreetMap fallback)
+- Tailwind CSS v4, Framer Motion, Lucide Icons
+- USGS Earthquake Hazards Program API
 
-## Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/yourusername/nepal-earthquake-tracker.git
-   cd nepal-earthquake-tracker
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. Create a .env file:
-   ```bash
-   VITE_MAPTILER_API_KEY=your_maptiler_key_here
-   ```
-
-4. Run the development server:
-   ```bash
-   npm run dev
-   ```
-
-## API Usage
-
-This project uses the USGS Earthquake API with the following parameters:
- ```bash
-   `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${date}&minlatitude=26&maxlatitude=30&minlongitude=80&maxlongitude=89`
-   ```
-
-## Project Structure
+## Setup
 
 ```bash
-src/
-├── components/
-│   ├── EarthquakeDetails.tsx  # Earthquake info card
-│   ├── EarthquakeMap.tsx      # Main component
-│   ├── FilterTabs.tsx         # Time period filters
-│   ├── Footer.tsx             # App footer
-│   ├── MapComponent.tsx       # Map visualization
-│   ├── StatisticsCards.tsx    # Stats dashboard
-│   └── popup-content.ts       # Map popup generator
-├── types/
-│   └── earthquake.ts          # Type definitions
-├── App.tsx
-├── main.tsx
-└── styles.css
+git clone https://github.com/EmpSwarup/recent-earthquake-nepal.git
+cd recent-earthquake-nepal
+npm install
 ```
 
-## Contributing
-- Fork the project
+Create a `.env` file in the project root (optional—falls back to OpenStreetMap raster tiles if omitted):
 
-- Create your feature branch (git checkout -b feature/AmazingFeature)
+```env
+VITE_MAPTILER_API_KEY=your_maptiler_api_key
+```
 
-- Commit your changes (git commit -m 'Add some amazing feature')
+Run locally:
 
-- Push to the branch (git push origin feature/AmazingFeature)
+```bash
+npm run dev
+```
 
-- Open a Pull Request
+Build for production:
+
+```bash
+npm run build
+```
+
+## Data Source
+
+Earthquake events are fetched from the USGS FDSN Event Web Service bounded to Nepal (`26.3°N–30.5°N`, `80.0°E–88.3°E`):
+
+```text
+https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=<ISO_DATE>&minlatitude=26.3&maxlatitude=30.5&minlongitude=80.0&maxlongitude=88.3
+```
+
+Administrative boundaries are derived from geoBoundaries / Survey Department of Nepal.
 
 ## License
-Distributed under the MIT License. See LICENSE for more information.
 
-## Acknowledgements
-Data provided by USGS Earthquake Hazards Program
-
-Map tiles by MapTiler
-
-Icons by Lucide
+MIT
