@@ -32,12 +32,13 @@ export interface USGSResponse {
 export interface DateFilterOption {
   id: string;
   label: string;
+  shortLabel: string;
   days: number;
 }
 
 export const DATE_FILTERS: DateFilterOption[] = [
-  { id: "day", label: "Past Day", days: 1 },
-  { id: "week", label: "This Week", days: 7 },
-  { id: "month", label: "This Month", days: 30 },
-  { id: "year", label: "This Year", days: 365 },
+  { id: "day", label: "Past Day", shortLabel: "24h", days: 1 },
+  { id: "week", label: "This Week", shortLabel: "7 Days", days: 7 },
+  { id: "month", label: "This Month", shortLabel: "30 Days", days: 30 },
+  { id: "year", label: "This Year", shortLabel: "1 Year", days: 365 },
 ];
