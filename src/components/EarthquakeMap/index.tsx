@@ -10,6 +10,7 @@ import EarthquakeDetails from "../EarthquakeDetails";
 import { Button } from "@/components/ui/button";
 import { Earthquake, DATE_FILTERS } from "@/types/earthquake";
 import { MAGNITUDE_THRESHOLDS } from "@/config/magnitude-thresholds";
+import { trackEvent } from "@/lib/analytics";
 import {
   fetchEarthquakesForRange,
   getCachedEarthquakesForRange,
@@ -82,6 +83,9 @@ export default function EarthquakeMap() {
     async (newFilterId: string, bypassCache = false) => {
       setActiveFilter(newFilterId);
       setError(null);
+      if (!bypassCache) {
+        trackEvent("time_filter_change", { range: newFilterId });
+      }
 
       const cached = getCachedEarthquakesForRange(newFilterId);
       if (cached && !bypassCache) {
@@ -108,13 +112,31 @@ export default function EarthquakeMap() {
     []
   );
 
+  const handleMagnitudeChange = useCallback((mag: number) => {
+    setMinMagnitude(mag);
+    trackEvent("magnitude_filter_change", { min_magnitude: mag });
+  }, []);
+
+  const handleViewModeChange = useCallback((mode: "map" | "list") => {
+    setViewMode(mode);
+    trackEvent("view_mode_change", { view_mode: mode });
+  }, []);
+
   const handleMarkerClick = useCallback((earthquake: Earthquake) => {
     setSelectedEarthquake(earthquake);
+    trackEvent("earthquake_select", {
+      earthquake_id: earthquake.id,
+      magnitude: earthquake.magnitude,
+    });
   }, []);
 
   const handleSelectAndFocus = useCallback((earthquake: Earthquake) => {
     setSelectedEarthquake(earthquake);
     setViewMode("map");
+    trackEvent("earthquake_select", {
+      earthquake_id: earthquake.id,
+      magnitude: earthquake.magnitude,
+    });
   }, []);
 
   const closeDetails = useCallback(() => {
@@ -144,9 +166,9 @@ export default function EarthquakeMap() {
           activeFilter={activeFilter}
           setActiveFilter={handleFilterSelect}
           minMagnitude={minMagnitude}
-          setMinMagnitude={setMinMagnitude}
+          setMinMagnitude={handleMagnitudeChange}
           viewMode={viewMode}
-          setViewMode={setViewMode}
+          setViewMode={handleViewModeChange}
           loading={loading}
         />
 
