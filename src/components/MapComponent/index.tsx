@@ -136,14 +136,14 @@ function applyNepalOverlayLayers(
     });
   }
 
-  // 1. Inverse mask hiding areas outside Nepal in warm alabaster
+  // 1. Inverse mask hiding areas outside Nepal in clean neutral light gray
   if (!mapInstance.getLayer("nepal-mask-fill")) {
     mapInstance.addLayer({
       id: "nepal-mask-fill",
       type: "fill",
       source: "nepal-mask",
       paint: {
-        "fill-color": "#f6f5f0",
+        "fill-color": "#f4f4f5",
         "fill-opacity": 1,
       },
     });
@@ -158,12 +158,12 @@ function applyNepalOverlayLayers(
       source: "nepal-provinces",
       layout: { visibility: provinceVis },
       paint: {
-        "fill-color": "#155e75",
+        "fill-color": "#1d4ed8",
         "fill-opacity": [
           "case",
           ["boolean", ["feature-state", "hover"], false],
-          0.11,
-          0.025,
+          0.1,
+          0.02,
         ],
       },
     });
@@ -176,9 +176,9 @@ function applyNepalOverlayLayers(
       source: "nepal-provinces",
       layout: { visibility: provinceVis },
       paint: {
-        "line-color": "#475569",
+        "line-color": "#71717a",
         "line-width": 1.1,
-        "line-opacity": 0.55,
+        "line-opacity": 0.65,
         "line-dasharray": [3, 2],
       },
     });
@@ -197,9 +197,9 @@ function applyNepalOverlayLayers(
         "line-join": "round",
       },
       paint: {
-        "line-color": "#c2410c",
-        "line-width": 1.6,
-        "line-opacity": 0.55,
+        "line-color": "#b91c1c",
+        "line-width": 1.5,
+        "line-opacity": 0.5,
         "line-dasharray": [4, 3],
       },
     });
@@ -212,8 +212,8 @@ function applyNepalOverlayLayers(
       type: "line",
       source: "nepal-border",
       paint: {
-        "line-color": "#155e75",
-        "line-width": 2,
+        "line-color": "#27272a",
+        "line-width": 1.85,
         "line-opacity": 0.9,
       },
     });
@@ -229,7 +229,7 @@ function applyNepalOverlayLayers(
       layout: { visibility: cityVis },
       paint: {
         "circle-radius": ["case", ["get", "capital"], 4.5, 3],
-        "circle-color": ["case", ["get", "capital"], "#155e75", "#475569"],
+        "circle-color": ["case", ["get", "capital"], "#1d4ed8", "#3f3f46"],
         "circle-stroke-color": "#ffffff",
         "circle-stroke-width": 1.5,
       },
@@ -251,7 +251,7 @@ function applyNepalOverlayLayers(
         "text-allow-overlap": false,
       },
       paint: {
-        "text-color": "#1e293b",
+        "text-color": "#18181b",
         "text-halo-color": "#ffffff",
         "text-halo-width": 1.4,
       },
@@ -274,10 +274,10 @@ function applyNepalOverlayLayers(
         "text-allow-overlap": false,
       },
       paint: {
-        "text-color": "#0f4c5c",
-        "text-halo-color": "rgba(255, 255, 255, 0.92)",
+        "text-color": "#27272a",
+        "text-halo-color": "rgba(255, 255, 255, 0.94)",
         "text-halo-width": 1.6,
-        "text-opacity": 0.78,
+        "text-opacity": 0.8,
       },
     });
   }
@@ -614,7 +614,7 @@ export default function MapComponent({
   };
 
   return (
-    <div className="relative w-full h-full bg-[#f6f5f0]">
+    <div className="relative w-full h-full bg-[#f4f4f5]">
       {/* MapLibre Canvas */}
       <div
         ref={mapContainer}
@@ -677,9 +677,9 @@ export default function MapComponent({
               >
                 {(
                   [
-                    { key: "provinces", label: "7 Provinces", swatch: "#155e75" },
-                    { key: "cities", label: "Major Cities", swatch: "#475569" },
-                    { key: "faults", label: "Himalayan Faults", swatch: "#c2410c" },
+                    { key: "provinces", label: "7 Provinces", swatch: "#27272a" },
+                    { key: "cities", label: "Major Cities", swatch: "#1d4ed8" },
+                    { key: "faults", label: "Himalayan Faults", swatch: "#b91c1c" },
                   ] as const
                 ).map(({ key, label, swatch }) => {
                   const active = overlays[key];
