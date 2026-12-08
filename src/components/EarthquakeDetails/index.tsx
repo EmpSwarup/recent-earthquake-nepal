@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Earthquake } from "@/types/earthquake";
@@ -100,7 +99,7 @@ export default function EarthquakeDetails({
         </div>
 
         <div className="overflow-y-auto custom-scrollbar">
-          <CardHeader className="p-4 pb-3 pt-2 sm:pt-4">
+          <div className="flex flex-col space-y-1.5 p-4 pb-3 pt-2 sm:pt-4">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge
@@ -137,9 +136,9 @@ export default function EarthquakeDetails({
                 {earthquake.place}
               </span>
             </div>
-          </CardHeader>
+          </div>
 
-          <CardContent className="p-4 pt-0 space-y-3">
+          <div className="p-4 pt-0 space-y-3">
             {/* Key metrics grid */}
             <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-muted/50 border border-border/60 text-xs">
               <div className="space-y-0.5">
@@ -197,7 +196,7 @@ export default function EarthquakeDetails({
             )}
 
             {/* USGS Link */}
-            {earthquake.url && (
+            {/^https?:\/\//i.test(earthquake.url) && (
               <div className="pt-0.5">
                 <Button
                   variant="outline"
@@ -216,7 +215,7 @@ export default function EarthquakeDetails({
                 </Button>
               </div>
             )}
-          </CardContent>
+          </div>
         </div>
       </div>
     </motion.aside>
