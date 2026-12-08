@@ -2,63 +2,63 @@
 @import "tw-animate-css";
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.625rem;
   color-scheme: light;
 
-  /* Airy Topographical Light Palette */
-  --background: oklch(0.986 0.004 85);
-  --foreground: oklch(0.21 0.014 60);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.014 60);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.014 60);
+  /* Pure Neutral Light Palette (Zero Cream / Zero Pastel) */
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
 
-  /* Translucent Light Glass Surfaces */
-  --surface-glass: rgba(255, 255, 255, 0.84);
-  --surface-glass-heavy: rgba(255, 255, 255, 0.93);
-  --surface-glass-edge: rgba(255, 255, 255, 0.85);
+  /* Crisp Translucent Light Surfaces */
+  --surface-glass: rgba(255, 255, 255, 0.88);
+  --surface-glass-heavy: rgba(255, 255, 255, 0.94);
+  --surface-glass-edge: rgba(255, 255, 255, 0.9);
 
-  /* Primary Brand: Fresh Alpine Teal-Slate */
-  --primary: oklch(0.44 0.09 212);
-  --primary-foreground: oklch(0.99 0 0);
+  /* Primary Accent: Natural Cartographic Blue */
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
 
-  /* Secondary & Muted Warm Stone */
-  --secondary: oklch(0.958 0.006 85);
-  --secondary-foreground: oklch(0.26 0.02 60);
-  --muted: oklch(0.952 0.006 85);
-  --muted-foreground: oklch(0.47 0.014 65);
-  --accent: oklch(0.955 0.012 205);
-  --accent-foreground: oklch(0.24 0.04 212);
+  /* Pure Neutral Grays */
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #f4f4f5;
+  --accent-foreground: #09090b;
 
   /* Destructive */
-  --destructive: oklch(0.55 0.21 25);
-  --destructive-foreground: oklch(0.99 0 0);
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
 
-  /* Borders & Focus Rings */
-  --border: oklch(0.905 0.008 82);
-  --input: oklch(0.905 0.008 82);
-  --ring: oklch(0.52 0.11 212);
+  /* Crisp Hairline Borders & Focus Rings */
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #2563eb;
 
-  /* Magnitude Semantic Severity Tokens */
-  --mag-minor: oklch(0.56 0.15 158);
-  --mag-minor-bg: oklch(0.965 0.03 158);
-  --mag-minor-border: oklch(0.86 0.07 158);
-  --mag-minor-foreground: oklch(0.32 0.11 158);
+  /* Natural Seismic Severity Tokens */
+  --mag-minor: #059669;
+  --mag-minor-bg: #ecfdf5;
+  --mag-minor-border: #a7f3d0;
+  --mag-minor-foreground: #065f46;
 
-  --mag-moderate: oklch(0.66 0.15 78);
-  --mag-moderate-bg: oklch(0.975 0.04 78);
-  --mag-moderate-border: oklch(0.87 0.085 78);
-  --mag-moderate-foreground: oklch(0.39 0.12 78);
+  --mag-moderate: #d97706;
+  --mag-moderate-bg: #fffbeb;
+  --mag-moderate-border: #fde68a;
+  --mag-moderate-foreground: #92400e;
 
-  --mag-strong: oklch(0.59 0.18 45);
-  --mag-strong-bg: oklch(0.968 0.04 45);
-  --mag-strong-border: oklch(0.85 0.095 45);
-  --mag-strong-foreground: oklch(0.38 0.14 45);
+  --mag-strong: #ea580c;
+  --mag-strong-bg: #fff7ed;
+  --mag-strong-border: #fed7aa;
+  --mag-strong-foreground: #9a3412;
 
-  --mag-severe: oklch(0.54 0.21 25);
-  --mag-severe-bg: oklch(0.96 0.04 25);
-  --mag-severe-border: oklch(0.84 0.11 25);
-  --mag-severe-foreground: oklch(0.36 0.17 25);
+  --mag-severe: #dc2626;
+  --mag-severe-bg: #fef2f2;
+  --mag-severe-border: #fecaca;
+  --mag-severe-foreground: #991b1b;
 }
 
 @theme inline {
